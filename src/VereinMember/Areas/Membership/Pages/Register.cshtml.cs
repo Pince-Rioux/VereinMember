@@ -121,17 +121,13 @@ public class RegisterModel(
             return Page();
         }
 
+        Member created;
         try
         {
             member.Status = MemberStatus.Active;
             member.JoinedAt = DateTime.UtcNow;
             RecordConsents(member);
-
-            var created = await memberService.CreateAsync(member, member.Email);
-            await MembershipFormHelper.SendInvitationAsync(invitationService, accountService, Url, configuration, created);
-
-            TempData["Success"] = $"Registrierung erfolgreich! Bitte prüfen Sie Ihr E-Mail-Postfach ({created.Email}).";
-            return RedirectToPage("RegisterConfirmation", new { email = created.Email });
+            created = await memberService.CreateAsync(member, member.Email);
         }
         catch (Exception ex)
         {
@@ -140,6 +136,13 @@ public class RegisterModel(
             await LoadOptionsAsync();
             return Page();
         }
+
+        var submitted = await MembershipFormHelper.SendInvitationAsync(invitationService, accountService, Url, configuration, created, logger);
+        if (!submitted)
+        {
+            TempData["InvitationUnconfirmed"] = true;
+        }
+        return RedirectToPage("RegisterConfirmation", new { email = created.Email });
     }
 
     private async Task<IActionResult> HandleFamilyRegistrationAsync(Member mainMember)
@@ -184,15 +187,11 @@ public class RegisterModel(
             return Page();
         }
 
+        List<Member> createdMembers;
         try
         {
             RecordConsents(mainMember);
-
-            var createdMembers = await memberService.CreateFamilyAsync(mainMember, subMembers, mainMember.Email);
-            await MembershipFormHelper.SendInvitationsAsync(invitationService, accountService, Url, configuration, createdMembers);
-
-            TempData["Success"] = $"{createdMembers.Count} Familienmitglieder wurden registriert.";
-            return RedirectToPage("RegisterConfirmation", new { email = mainMember.Email });
+            createdMembers = await memberService.CreateFamilyAsync(mainMember, subMembers, mainMember.Email);
         }
         catch (Exception ex)
         {
@@ -201,6 +200,13 @@ public class RegisterModel(
             await LoadOptionsAsync();
             return Page();
         }
+
+        var failedEmails = await MembershipFormHelper.SendInvitationsAsync(invitationService, accountService, Url, configuration, createdMembers, logger);
+        if (failedEmails.Count > 0)
+        {
+            TempData["InvitationUnconfirmed"] = true;
+        }
+        return RedirectToPage("RegisterConfirmation", new { email = mainMember.Email });
     }
 
     private void ValidateConsents()

@@ -4,8 +4,7 @@ using Microsoft.Extensions.Configuration;
 namespace VereinMember.Services;
 
 /// <summary>
-/// Builds activation links bound to a configured trusted origin (<c>ClubMembership:PublicBaseUrl</c>)
-/// when available, preventing Host-header spoofing in invitation emails.
+/// Builds activation links bound to the configured trusted origin, never to a request Host header.
 /// </summary>
 public static class ActivationUrlBuilder
 {
@@ -16,7 +15,8 @@ public static class ActivationUrlBuilder
         {
             if (!Uri.TryCreate(configuredBaseUrl, UriKind.Absolute, out var uri) ||
                 (uri.Scheme != Uri.UriSchemeHttps &&
-                 !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)))
+                 !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)) ||
+                !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
             {
                 throw new InvalidOperationException(
                     "ClubMembership:PublicBaseUrl must be an absolute https:// URL (or http://localhost for local development).");
@@ -26,7 +26,6 @@ public static class ActivationUrlBuilder
             return $"{baseUri}/Membership/Activate?token={Uri.EscapeDataString(token)}";
         }
 
-        return urlHelper.PageLink("Activate", null, new { token })
-               ?? $"/Membership/Activate?token={Uri.EscapeDataString(token)}";
+        throw new InvalidOperationException("ClubMembership:PublicBaseUrl must be configured for activation links.");
     }
 }

@@ -156,7 +156,12 @@ public sealed class ApiBoundaryAndUpdateHardeningTests : IDisposable
         DetailsModel CreateDetailsModel(string user, params string[] roles)
         {
             var httpContext = new DefaultHttpContext { User = CreatePrincipal(user, roles) };
-            return new DetailsModel(memberService)
+            return new DetailsModel(memberService,
+                scope.ServiceProvider.GetRequiredService<IInvitationService>(),
+                scope.ServiceProvider.GetRequiredService<IMemberAccountService>(),
+                scope.ServiceProvider.GetRequiredService<UserManager<MembershipUser>>(),
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
+                scope.ServiceProvider.GetRequiredService<ILogger<DetailsModel>>())
             {
                 PageContext = new PageContext { HttpContext = httpContext },
                 TempData = new TempDataDictionary(httpContext, new Mock<ITempDataProvider>().Object)

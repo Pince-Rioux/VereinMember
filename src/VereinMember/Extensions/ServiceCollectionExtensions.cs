@@ -46,10 +46,19 @@ public static class ServiceCollectionExtensions
         var encryptionService = new AesEncryptionService(key);
 
         var mailMode = configuration.GetValue<string>("MembershipMail:Mode")?.Trim().ToLowerInvariant();
-        if (mailMode == "smtp" && string.IsNullOrWhiteSpace(configuration["MembershipMail:Smtp:Server"]))
+        if (mailMode is not ("file" or "smtp" or "log"))
         {
-            throw new InvalidOperationException(
-                "MembershipMail:Smtp:Server must be configured when MembershipMail:Mode is 'Smtp'.");
+            throw new InvalidOperationException("MembershipMail:Mode must be explicitly set to File, Smtp, or Log.");
+        }
+
+        if (mailMode == "smtp")
+        {
+            var options = configuration.GetSection("MembershipMail").Get<MailOptions>() ?? new MailOptions();
+            if (string.IsNullOrWhiteSpace(options.Smtp.Server))
+                throw new InvalidOperationException("MembershipMail:Smtp:Server must be configured when MembershipMail:Mode is 'Smtp'.");
+            if (options.Smtp.AllowInsecure || !options.Smtp.VerifyServerCertificate ||
+                options.Smtp.Security is not (SmtpSecurityMode.StartTls or SmtpSecurityMode.SslOnConnect))
+                throw new InvalidOperationException("MembershipMail SMTP requires verified TLS (StartTls or SslOnConnect) and AllowInsecure=false.");
         }
 
         Enabled = enabled;
@@ -87,7 +96,7 @@ public static class ServiceCollectionExtensions
         // Mail transport for the module:
         //   File -> writes .eml files (development)
         //   Smtp -> sends through a mail server (production)
-        //   anything else -> logs only (safe default when unconfigured)
+        //   Log -> explicitly report that no delivery takes place
         services.Configure<MailOptions>(configuration.GetSection("MembershipMail"));
         switch (mailMode)
         {
@@ -97,8 +106,8 @@ public static class ServiceCollectionExtensions
             case "smtp":
                 services.TryAddScoped<IEmailSender, SmtpEmailSender>();
                 break;
-            default:
-                services.TryAddScoped<IEmailSender, LogOnlyEmailSender>();
+            case "log":
+                services.TryAddScoped<IEmailSender, UndeliveredEmailSender>();
                 break;
         }
         services.AddScoped<IValidator<Member>, MemberValidator>();

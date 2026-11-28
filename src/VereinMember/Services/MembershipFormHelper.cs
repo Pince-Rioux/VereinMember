@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using VereinMember.Areas.Membership.ViewModels;
 using VereinMember.Data;
 using VereinMember.Models;
@@ -91,32 +92,58 @@ public static class MembershipFormHelper
             .ToList();
     }
 
-    public static async Task SendInvitationAsync(
+    public static async Task<bool> SendInvitationAsync(
         IInvitationService invitationService,
         IMemberAccountService accountService,
         IUrlHelper urlHelper,
         IConfiguration? configuration,
-        Member member)
+        Member member,
+        ILogger? logger = null)
     {
-        var invitation = await invitationService.CreateInvitationAsync(member.Id, member.Email);
-        var inviteUrl = ActivationUrlBuilder.Build(urlHelper, invitation.Token, configuration);
-        await accountService.SendInvitationEmailAsync(
-            member.Email,
-            $"{member.FirstName} {member.LastName}",
-            inviteUrl);
+        try
+        {
+            // Validate the destination before creating or replacing an invitation.
+            _ = ActivationUrlBuilder.Build(urlHelper, "validation", configuration);
+            var invitation = await invitationService.CreateInvitationAsync(member.Id, member.Email);
+            var inviteUrl = ActivationUrlBuilder.Build(urlHelper, invitation.Token, configuration);
+            await accountService.SendInvitationEmailAsync(
+                member.Email,
+                $"{member.FirstName} {member.LastName}",
+                inviteUrl);
+            return true;
+        }
+        catch (Exception)
+        {
+            // The SMTP outcome is unknown (for example a lost connection after DATA).
+            // Do not retry here and do not report the invitation as sent.
+            // Do not log exception text: custom transports could include the token.
+            logger?.LogWarning("Invitation preparation or delivery outcome unconfirmed for member {MemberId}", member.Id);
+            return false;
+        }
     }
 
-    public static async Task SendInvitationsAsync(
+    /// <summary>
+    /// Sends one invitation per member and reports addresses with unconfirmed outcomes.
+    /// No exception is interpreted as proof of non-delivery and no automatic retry is made.
+    /// </summary>
+    public static async Task<List<string>> SendInvitationsAsync(
         IInvitationService invitationService,
         IMemberAccountService accountService,
         IUrlHelper urlHelper,
         IConfiguration? configuration,
-        IEnumerable<Member> members)
+        IEnumerable<Member> members,
+        ILogger? logger = null)
     {
+        var failedEmails = new List<string>();
         foreach (var member in members)
         {
-            await SendInvitationAsync(invitationService, accountService, urlHelper, configuration, member);
+            if (!await SendInvitationAsync(invitationService, accountService, urlHelper, configuration, member, logger))
+            {
+                failedEmails.Add(member.Email);
+            }
         }
+
+        return failedEmails;
     }
 
     public static async Task<(List<Member> SubMembers, bool HasErrors)> ValidateAndMapFamilySubMembersAsync(

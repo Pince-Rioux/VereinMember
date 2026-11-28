@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using VereinMember.Areas.Membership.ViewModels;
 using VereinMember.Data;
 using VereinMember.Extensions;
@@ -23,7 +24,8 @@ public class CreateModel(
     IMemberAccountService accountService,
     IValidator<Member> validator,
     MembershipDbContext context,
-    IConfiguration? configuration = null) : PageModel
+    IConfiguration? configuration = null,
+    ILogger<CreateModel>? logger = null) : PageModel
 {
     [BindProperty]
     public CreateMemberInputModel Input { get; set; } = new();
@@ -74,19 +76,24 @@ public class CreateModel(
             return await ReloadPageAsync();
         }
 
+        Member created;
         try
         {
-            var created = await memberService.CreateAsync(member, createdBy);
-            await MembershipFormHelper.SendInvitationAsync(invitationService, accountService, Url, configuration, created);
-
-            TempData["Success"] = $"Mitglied „{created.FirstName} {created.LastName}“ angelegt. Einladungs-E-Mail an {created.Email} gesendet.";
-            return RedirectToPage("Index");
+            created = await memberService.CreateAsync(member, createdBy);
         }
         catch (InvalidOperationException ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
             return await ReloadPageAsync();
         }
+
+        if (await MembershipFormHelper.SendInvitationAsync(invitationService, accountService, Url, configuration, created, logger))
+            TempData["Success"] = $"Mitglied „{created.FirstName} {created.LastName}“ angelegt. Einladung an den Mailtransport übergeben.";
+        else
+        {
+            TempData["Error"] = "Mitglied angelegt, aber der Einladungsversand ist unbestätigt. Bitte Postfach prüfen und gegebenenfalls auf der Detailseite erneut einladen.";
+        }
+        return RedirectToPage("Details", new { id = created.Id });
     }
 
     private async Task<IActionResult> HandleFamilyCreateAsync(Member mainMember, string createdBy)
@@ -127,19 +134,25 @@ public class CreateModel(
             return await ReloadPageAsync();
         }
 
+        List<Member> createdMembers;
         try
         {
-            var createdMembers = await memberService.CreateFamilyAsync(mainMember, subMembers, createdBy);
-            await MembershipFormHelper.SendInvitationsAsync(invitationService, accountService, Url, configuration, createdMembers);
-
-            TempData["Success"] = $"{createdMembers.Count} Familienmitglieder angelegt. Einladungs-E-Mails gesendet.";
-            return RedirectToPage("Index");
+            createdMembers = await memberService.CreateFamilyAsync(mainMember, subMembers, createdBy);
         }
         catch (Exception ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
             return await ReloadPageAsync();
         }
+
+        var failedEmails = await MembershipFormHelper.SendInvitationsAsync(invitationService, accountService, Url, configuration, createdMembers, logger);
+        if (failedEmails.Count == 0)
+            TempData["Success"] = $"{createdMembers.Count} Familienmitglieder angelegt. Einladungen an den Mailtransport übergeben.";
+        else
+        {
+            TempData["Error"] = $"{createdMembers.Count} Familienmitglieder angelegt. Einladungsversand unbestätigt für: {string.Join(", ", failedEmails)}. Bitte Postfächer prüfen und gegebenenfalls auf den jeweiligen Detailseiten erneut einladen.";
+        }
+        return RedirectToPage("Index");
     }
 
     private async Task LoadOptionsAsync()

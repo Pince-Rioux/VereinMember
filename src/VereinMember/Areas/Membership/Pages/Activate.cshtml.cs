@@ -12,7 +12,6 @@ namespace VereinMember.Areas.Membership.Pages;
 [ValidateAntiForgeryToken]
 public class ActivateModel(
     IInvitationService invitationService,
-    IMemberAccountService accountService,
     UserManager<MembershipUser> userManager) : PageModel
 {
     [BindProperty]
@@ -85,6 +84,13 @@ public class ActivateModel(
 
         // Pre-validate against Identity's password policy before consuming the invitation
         var existingUser = await userManager.FindByEmailAsync(invitation.Member.Email);
+        // Activation links are not password-reset links. A prior or concurrent
+        // activation must not allow a second invitation to replace credentials.
+        if (existingUser != null && await userManager.HasPasswordAsync(existingUser))
+        {
+            IsInvalid = true;
+            return Page();
+        }
         var candidateUser = existingUser ?? new MembershipUser
         {
             Email = invitation.Member.Email,
@@ -114,7 +120,20 @@ public class ActivateModel(
             return Page();
         }
 
-        var success = await accountService.SetPasswordAsync(invitation.Member.Email, password);
+        // AddPasswordAsync is intentionally not a reset and is guarded by Identity's
+        // concurrency stamp, including when two different invitations race.
+        var user = existingUser;
+        if (user == null)
+        {
+            var create = await userManager.CreateAsync(candidateUser);
+            if (!create.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty, "Passwort konnte nicht gesetzt werden. Bitte wenden Sie sich an den Verein.");
+                return Page();
+            }
+            user = candidateUser;
+        }
+        var success = (await userManager.AddPasswordAsync(user, password)).Succeeded;
         if (!success)
         {
             ModelState.AddModelError(string.Empty, "Passwort konnte nicht gesetzt werden. Bitte versuchen Sie es später erneut.");
