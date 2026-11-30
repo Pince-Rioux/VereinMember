@@ -100,8 +100,8 @@ Member creation and mail delivery are separate operations. On an unconfirmed inv
 Before publishing an immutable `v1.0.0` / `v1.0.0-rc.*` NuGet package or starting a staff pilot:
 
 1. **Package & workflow alignment:**
-   - `VereinMail` is pinned to `1.0.1-rc.1`; verify a reviewed, immutable release artifact before the pilot (`ROADMAP.md` 2.7). The later VereinMail review hardening is not in that RC.
-   - Ensure `.github/workflows/publish.yml` builds in `Release`, runs `dotnet test`, and passes `inputs.version` (`-p:PackageVersion=...`) so the published `.nupkg` matches the requested tag/version (currently `src/VereinMember/VereinMember.csproj` defaults to `1.0.1-dev`).
+   - The `PackageReference` for `VereinMail` in [`VereinMember.csproj`](../src/VereinMember/VereinMember.csproj) is the source of truth for the pinned dependency version. Before the pilot, verify that the pinned version is a reviewed, immutable release that includes the required mail hardening (`ROADMAP.md` 2.7).
+   - Ensure the [publish workflow](../.github/workflows/publish.yml) builds in `Release`, runs `dotnet test`, and passes `inputs.version` as `-p:PackageVersion=...` so the published `.nupkg` matches the requested tag/version. For local builds without that override, see the `<Version>` property in the same project file.
 2. **Pre-pilot gates:**
    - Desktop & iPhone browser acceptance on staging (`/Membership`, Piranha redirect `/verein/mitgliederbereich` → `/Membership`).
    - Club privacy/retention sign-off (`docs/DSGVO_SECURITY.md` Section 12).
