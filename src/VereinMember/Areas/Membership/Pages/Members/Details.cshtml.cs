@@ -1,8 +1,11 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using VereinMember.Extensions;
 using VereinMember.Models;
 using VereinMember.Services;
@@ -12,7 +15,13 @@ namespace VereinMember.Areas.Membership.Pages.Members;
 [Authorize(Policy = AuthorizationPolicies.MemberView)]
 [RequireMembershipEnabled]
 [ValidateAntiForgeryToken]
-public class DetailsModel(IMemberService memberService) : PageModel
+public class DetailsModel(
+    IMemberService memberService,
+    IInvitationService invitationService,
+    IMemberAccountService accountService,
+    UserManager<MembershipUser> userManager,
+    IConfiguration configuration,
+    ILogger<DetailsModel> logger) : PageModel
 {
     private static readonly JsonSerializerOptions ExportJsonOptions = new()
     {
@@ -30,6 +39,31 @@ public class DetailsModel(IMemberService memberService) : PageModel
         }
 
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostResendInvitationAsync(int id)
+    {
+        if (!User.IsInRole("Admin") && !User.IsInRole("Editor"))
+            return Forbid();
+
+        var member = await memberService.GetByIdAsync(id);
+        if (member == null)
+            return NotFound();
+        // Invitation activation can set/reset a password; never issue it for an existing account.
+        if (member.Status == MemberStatus.Former || member.FirstName == "[erased]" ||
+            string.IsNullOrWhiteSpace(member.Email) || await userManager.FindByEmailAsync(member.Email) != null)
+        {
+            TempData["Error"] = "Für dieses Mitglied kann keine Aktivierungseinladung ausgestellt werden.";
+            return RedirectToPage(new { id });
+        }
+
+        if (await MembershipFormHelper.SendInvitationAsync(invitationService, accountService, Url, configuration, member, logger))
+            TempData["Success"] = "Die neue Einladung wurde an den Mailtransport übergeben. Frühere Einladungslinks sind ungültig.";
+        else
+        {
+            TempData["Error"] = "Der Einladungsversand ist unbestätigt. Bitte das Postfach prüfen; ein vorheriger Einladungslink kann ungültig sein.";
+        }
+        return RedirectToPage(new { id });
     }
 
     public async Task<IActionResult> OnPostExportAsync(int id)

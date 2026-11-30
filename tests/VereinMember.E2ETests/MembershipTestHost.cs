@@ -24,6 +24,7 @@ public sealed class MembershipTestHost : IAsyncLifetime
         Path.GetTempPath(), "VereinMember.E2ETests", Guid.NewGuid().ToString("N"));
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
     private WebApplication? _app;
+    private IConfigurationRoot? _configuration;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
 
@@ -45,7 +46,7 @@ public sealed class MembershipTestHost : IAsyncLifetime
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.WebHost.UseUrls("http://127.0.0.1:0").UseStaticWebAssets();
         builder.Configuration.Sources.Clear();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        _configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ClubMembership:Enabled"] = "true",
             ["ConnectionStrings:ClubMembershipDb"] = "Not used: the test host overrides the provider",
@@ -54,7 +55,8 @@ public sealed class MembershipTestHost : IAsyncLifetime
             ["MembershipMail:File:Path"] = MailDirectory,
             ["MembershipMail:DefaultFrom:Email"] = "tests@example.test",
             ["MembershipMail:DefaultFrom:Name"] = "VereinMember-Tests"
-        });
+        }).Build();
+        builder.Configuration.AddConfiguration(_configuration);
 
         builder.Services.AddRazorPages().AddApplicationPart(typeof(MembershipDbContext).Assembly);
         builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
@@ -85,6 +87,7 @@ public sealed class MembershipTestHost : IAsyncLifetime
         var addresses = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()
             ?? throw new InvalidOperationException("The test host has no server addresses.");
         BaseUrl = addresses.Addresses.Single();
+        _configuration["ClubMembership:PublicBaseUrl"] = BaseUrl;
 
         await using (var scope = _app.Services.CreateAsyncScope())
         {

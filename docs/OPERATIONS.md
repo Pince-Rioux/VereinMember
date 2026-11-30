@@ -20,11 +20,17 @@ Phase 3 operational reference for hosting `VereinMember` inside `ClubSite`. Keep
 | `ConnectionStrings:MembershipDb` | Host (secret store) | Runtime SQL Server connection string for `MembershipDbContext`. |
 | `MEMBERSHIP_CONNECTION_STRING` | Operator (CLI env) | Required by `DesignTimeDbContextFactory` for `dotnet ef` migrations. Fails if unset. |
 | `MembershipEncryption:Key` / `MEMBERSHIP_ENCRYPTION_KEY` | Host (secret store) | Base64-encoded 32-byte (256-bit) AES-256-GCM key for `BankIban` and `BankBic` encryption. Startup **fails closed** if missing or invalid. |
-| `MembershipMail` | Host | Mail transport (`Mode`, `Smtp:Server`, etc.). Development captures `.eml` files; production requires valid SMTP settings (fail-closed if `Mode=smtp` without `Smtp:Server`). |
+| `MembershipMail` | Host | `Mode` must explicitly be `File`, `Smtp`, or `Log`. `File` captures `.eml` files; `Log` deliberately reports invitations as unconfirmed, not delivered. `Smtp` requires `Smtp:Server`, `Security=StartTls` or `SslOnConnect`, `VerifyServerCertificate=true`, `AllowInsecure=false`. Missing or invalid modes and insecure SMTP settings fail startup. |
 | `MembershipPurge` | Host | Retention/purge settings (`Enabled`, `DryRun`, retention window). Keep `Enabled=false` or `DryRun=true` until club retention sign-off (`ROADMAP.md` 3.2). |
 | `ClubMembership:PublicBaseUrl` | Host | Trusted HTTPS base URL used for invitation/activation links. |
 
 **Rule:** Never commit keys, connection strings, or `.eml` / database dumps to git.
+
+Activation links require `ClubMembership:PublicBaseUrl`: an absolute HTTPS base URL (HTTP is permitted only for loopback testing), with no credentials, query or fragment. Request Host headers are never used as a fallback. Protect `.eml` files because they contain activation tokens.
+
+### Invitation incident handling
+
+Member creation and mail delivery are separate operations. On an unconfirmed invitation outcome the member remains registered: do not submit the registration again. Check the recipient's mailbox and the SMTP provider before an authorized Admin or Editor uses **Einladung erneut senden** on the member's detail page. This creates a new token and invalidates previous pending links, even if the new send later fails. A lost SMTP response may mean the first message was accepted; duplicates are possible and only the latest link should be used. No automatic retry or durable outbox is implemented, so a crash between member creation and dispatch still requires operational recovery. Resend is refused for former/erased members and existing Identity accounts; activation links are not password-reset links.
 
 ---
 
@@ -94,7 +100,7 @@ Phase 3 operational reference for hosting `VereinMember` inside `ClubSite`. Keep
 Before publishing an immutable `v1.0.0` / `v1.0.0-rc.*` NuGet package or starting a staff pilot:
 
 1. **Package & workflow alignment:**
-   - Pin `VereinMail` from `1.0.0-dev` to the reviewed compatible release (`ROADMAP.md` 2.7).
+   - `VereinMail` is pinned to `1.0.1-rc.1`; verify a reviewed, immutable release artifact before the pilot (`ROADMAP.md` 2.7). The later VereinMail review hardening is not in that RC.
    - Ensure `.github/workflows/publish.yml` builds in `Release`, runs `dotnet test`, and passes `inputs.version` (`-p:PackageVersion=...`) so the published `.nupkg` matches the requested tag/version (currently `src/VereinMember/VereinMember.csproj` defaults to `1.0.1-dev`).
 2. **Pre-pilot gates:**
    - Desktop & iPhone browser acceptance on staging (`/Membership`, Piranha redirect `/verein/mitgliederbereich` → `/Membership`).

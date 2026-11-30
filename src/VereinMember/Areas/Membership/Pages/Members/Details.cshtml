@@ -88,6 +88,14 @@
     <a asp-page="Edit" asp-route-id="@Model.Member?.Id" class="btn btn-warning">Bearbeiten</a>
     <a asp-page="Index" class="btn btn-secondary">Zurück zur Liste</a>
 
+    @if ((User.IsInRole("Admin") || User.IsInRole("Editor")) && Model.Member != null && Model.Member.Status != MemberStatus.Former && Model.Member.FirstName != "[erased]")
+    {
+        <form method="post" asp-page-handler="ResendInvitation" asp-route-id="@Model.Member.Id" class="d-inline"
+              onsubmit="return confirm('Erneut einladen? Frühere Einladungslinks werden ungültig.');">
+            <button type="submit" class="btn btn-outline-primary">Einladung erneut senden</button>
+        </form>
+    }
+
     @if ((User.IsInRole("Admin") || User.IsInRole("Editor")) && Model.Member != null)
     {
         <form method="post" asp-page-handler="Export" asp-route-id="@Model.Member.Id" class="d-inline">

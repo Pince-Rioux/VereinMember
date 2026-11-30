@@ -200,7 +200,8 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
             {
                 ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;",
                 ["ClubMembership:Enabled"] = "true",
-                ["MembershipEncryption:Key"] = key
+                ["MembershipEncryption:Key"] = key,
+                ["MembershipMail:Mode"] = "Log"
             })
             .Build();
 
@@ -221,7 +222,8 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
                 ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;",
                 ["ClubMembership:Enabled"] = "false",
                 ["MembershipPurge:Enabled"] = "true",
-                ["MembershipEncryption:Key"] = key
+                ["MembershipEncryption:Key"] = key,
+                ["MembershipMail:Mode"] = "Log"
             })
             .Build();
         disabledModuleServices.AddVereinMember(disabledModuleConfig);
@@ -235,7 +237,8 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
                 ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;",
                 ["ClubMembership:Enabled"] = "true",
                 ["MembershipPurge:Enabled"] = "true",
-                ["MembershipEncryption:Key"] = key
+                ["MembershipEncryption:Key"] = key,
+                ["MembershipMail:Mode"] = "Log"
             })
             .Build();
         enabledServices.AddVereinMember(enabledConfig);
@@ -363,7 +366,7 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
         var member = await SeedMemberAsync(context, "activate-hardened@example.com");
         var invitation = await invitationService.CreateInvitationAsync(member.Id, member.Email);
 
-        var model = new ActivateModel(invitationService, accountService, userManager)
+        var model = new ActivateModel(invitationService, userManager)
         {
             PageContext = new PageContext
             {
@@ -387,7 +390,7 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
         storedAfterFail.CompletedAt.Should().BeNull();
 
         // Valid password activates and consumes token
-        var model2 = new ActivateModel(invitationService, accountService, userManager)
+        var model2 = new ActivateModel(invitationService, userManager)
         {
             PageContext = new PageContext
             {
@@ -406,7 +409,7 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
         model2.IsInvalid.Should().BeFalse();
 
         // Replay must fail as invalid
-        var replayModel = new ActivateModel(invitationService, accountService, userManager)
+        var replayModel = new ActivateModel(invitationService, userManager)
         {
             PageContext = new PageContext
             {

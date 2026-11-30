@@ -7,7 +7,14 @@
 <div class="text-center py-5">
     <h1>📧 Fast geschafft!</h1>
     <p class="lead">Ihre Registrierung wurde erfolgreich übernommen.</p>
-    <p>Bitte prüfen Sie Ihr E-Mail-Postfach (<strong>@Model.Email</strong>) und klicken Sie auf den Bestätigungslink, um Ihr Passwort zu setzen und die Registrierung abzuschließen.</p>
-    <p class="text-muted">Der Link ist 7 Tage gültig.</p>
+    @if (TempData["InvitationUnconfirmed"] is true)
+    {
+        <p class="alert alert-warning">Die Registrierung wurde gespeichert. Der Versand mindestens einer Einladung konnte nicht bestätigt werden. Bitte prüfen Sie alle beteiligten Postfächer und kontaktieren Sie den Verein, falls eine Einladung fehlt. Bitte registrieren Sie sich nicht erneut.</p>
+    }
+    else
+    {
+        <p>Bitte prüfen Sie Ihr E-Mail-Postfach (<strong>@Model.Email</strong>) und klicken Sie auf den Bestätigungslink, um Ihr Passwort zu setzen und die Registrierung abzuschließen. Für Familienmitglieder prüfen Sie bitte auch deren Postfächer.</p>
+        <p class="text-muted">Der Link ist 7 Tage gültig.</p>
+    }
     <a href="/" class="btn btn-primary mt-3">Zurück zur Startseite</a>
 </div>
