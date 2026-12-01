@@ -10,16 +10,22 @@ on:
 
 permissions:
   contents: read
-  packages: read
+  packages: write
+
+concurrency:
+  group: publish-${{ inputs.version }}
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Validate version
         env:
           PKG_VERSION: ${{ inputs.version }}
         run: |
+          set -euo pipefail
           if ! [[ "$PKG_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::Invalid SemVer package version: '$PKG_VERSION'"
             exit 1
@@ -35,7 +41,7 @@ jobs:
 
       - name: Restore
         env:
-          NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GH_PAT }};ValidAuthenticationTypes=Basic
+          NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
         run: dotnet restore VereinMember.slnx --verbosity minimal
 
       - name: Build
@@ -59,7 +65,7 @@ jobs:
 
       - name: Publish to GitHub Packages
         env:
-          GH_PAT: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PKG_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
@@ -69,5 +75,5 @@ jobs:
           echo "package: $nupkg"
           dotnet nuget push "$nupkg" \
             -s "$SRC" \
-            -k "$GH_PAT" \
+            -k "$GITHUB_TOKEN" \
             --skip-duplicate
