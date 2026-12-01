@@ -28,6 +28,8 @@ jobs:
         run: dotnet restore VereinMember.slnx --verbosity minimal
 
       - name: Scan NuGet dependencies for vulnerabilities
+        env:
+          NuGetPackageSourceCredentials_github: Username=${{ secrets.GH_PACKAGES_USER }};Password=${{ secrets.GH_PAT }};ValidAuthenticationTypes=Basic
         run: dotnet list VereinMember.slnx package --vulnerable --include-transitive
 
       - name: Build
