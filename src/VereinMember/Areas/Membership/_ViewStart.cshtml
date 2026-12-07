@@ -1,5 +1,5 @@
 @using Microsoft.Extensions.Options
-@using VereinMember.Options
+@using VereinMember.Configuration
 @inject IOptions<MembershipUiOptions> MembershipUiOptionsAccessor
 @{
     Layout = string.IsNullOrWhiteSpace(MembershipUiOptionsAccessor.Value.LayoutPath)

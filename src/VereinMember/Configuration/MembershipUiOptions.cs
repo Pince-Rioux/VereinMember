@@ -1,4 +1,4 @@
-namespace VereinMember.Options;
+namespace VereinMember.Configuration;
 
 public sealed class MembershipUiOptions
 {

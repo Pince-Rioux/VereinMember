@@ -8,7 +8,7 @@ using VereinMember.Services.Encryption;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using VereinMember.Data;
-using VereinMember.Options;
+using VereinMember.Configuration;
 
 namespace VereinMember.Tests.Services;
 

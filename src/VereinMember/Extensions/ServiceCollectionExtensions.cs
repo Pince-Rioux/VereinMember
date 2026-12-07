@@ -12,7 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Security.Cryptography;
-using VereinMember.Options;
+using VereinMember.Configuration;
 
 namespace VereinMember.Extensions;
 
