@@ -7,7 +7,7 @@ namespace VereinMember.Services;
 
 /// <summary>
 /// Default implementation of IMemberAccountService that uses the RCL's own Identity infrastructure.
-/// No dependency on the host application's Identity or Piranha.
+/// Independent of the host application's account store.
 /// </summary>
 public class DefaultMemberAccountService : IMemberAccountService
 {

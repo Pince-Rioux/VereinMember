@@ -1,5 +1,8 @@
 # Feature Brief — Admin Create + Invite-Flow & Family Inline Polish
 
+> Historical planning document, not a description of current behavior. For the
+> implemented membership Identity and mail flow, see [INVITE_FLOW.md](INVITE_FLOW.md).
+
 ---
 
 ## Feature Name

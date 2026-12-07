@@ -1,5 +1,9 @@
 # VereinMember — OKRs
 
+> Historical project tracking. For current host and library integration
+> requirements, see the [README](../README.md) and
+> [architecture guide](ARCHITECTURE.md).
+
 ## Objective 1: Launch a production-ready member management system Phase1
 
 **Owner:** ClubSite development team

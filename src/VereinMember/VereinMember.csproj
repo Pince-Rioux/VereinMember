@@ -6,10 +6,10 @@
     <Title>VereinMember</Title>
     <Version>1.0.1-dev</Version>
     <Authors>axuno gGmbH and Contributors</Authors>
-    <Description>Membership management module for ClubSite (Piranha CMS). Handles registration, profile, family groups, departments, fees, and member administration.</Description>
+    <Description>Host-agnostic ASP.NET Core Razor Class Library for membership registration, profiles, family groups, departments, fees, and administration.</Description>
     <PackageProjectUrl>https://github.com/Pince-Rioux/VereinMember</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>clubsite;membership;piranha;verein;club-management</PackageTags>
+    <PackageTags>membership;razor-class-library;aspnetcore;verein;club-management</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

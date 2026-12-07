@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] is string title ? $"{title} - VereinMember" : "VereinMember")</title>
+    <link rel="stylesheet" href="~/_content/VereinMember/css/membership.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="membership-header">
+        <a href="/Membership" class="membership-brand">VereinMember</a>
+    </header>
+    <main class="membership-main">
+        @RenderBody()
+    </main>
+    @await RenderSectionAsync("script", required: false)
+</body>
+</html>

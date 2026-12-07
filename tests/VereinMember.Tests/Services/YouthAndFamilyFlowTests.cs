@@ -70,7 +70,7 @@ public sealed class YouthAndFamilyFlowTests : IDisposable
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ClubMembership:PublicBaseUrl"] = "https://www.volleyballclub.de"
+                ["Membership:PublicBaseUrl"] = "https://www.volleyballclub.de"
             })
             .Build();
 

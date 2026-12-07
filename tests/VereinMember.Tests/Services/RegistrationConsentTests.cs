@@ -136,7 +136,7 @@ public sealed class RegistrationConsentTests : IDisposable
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ClubMembership:PublicBaseUrl"] = "https://example.com"
+                ["Membership:PublicBaseUrl"] = "https://example.com"
             })
             .Build();
         var model = new RegisterModel(

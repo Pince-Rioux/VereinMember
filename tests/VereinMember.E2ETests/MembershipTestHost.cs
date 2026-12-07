@@ -48,8 +48,8 @@ public sealed class MembershipTestHost : IAsyncLifetime
         builder.Configuration.Sources.Clear();
         _configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ClubMembership:Enabled"] = "true",
-            ["ConnectionStrings:ClubMembershipDb"] = "Not used: the test host overrides the provider",
+            ["Membership:Enabled"] = "true",
+            ["ConnectionStrings:MembershipDb"] = "Not used: the test host overrides the provider",
             ["MembershipEncryption:Key"] = Convert.ToBase64String(Enumerable.Range(0, 32).Select(i => (byte)i).ToArray()),
             ["MembershipMail:Mode"] = "File",
             ["MembershipMail:File:Path"] = MailDirectory,
@@ -87,7 +87,7 @@ public sealed class MembershipTestHost : IAsyncLifetime
         var addresses = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()
             ?? throw new InvalidOperationException("The test host has no server addresses.");
         BaseUrl = addresses.Addresses.Single();
-        _configuration["ClubMembership:PublicBaseUrl"] = BaseUrl;
+        _configuration["Membership:PublicBaseUrl"] = BaseUrl;
 
         await using (var scope = _app.Services.CreateAsyncScope())
         {

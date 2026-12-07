@@ -198,8 +198,8 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;",
-                ["ClubMembership:Enabled"] = "true",
+                ["ConnectionStrings:MembershipDb"] = "Server=localhost;Database=Dummy;",
+                ["Membership:Enabled"] = "true",
                 ["MembershipEncryption:Key"] = key,
                 ["MembershipMail:Mode"] = "Log"
             })
@@ -219,8 +219,8 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
         var disabledModuleConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;",
-                ["ClubMembership:Enabled"] = "false",
+                ["ConnectionStrings:MembershipDb"] = "Server=localhost;Database=Dummy;",
+                ["Membership:Enabled"] = "false",
                 ["MembershipPurge:Enabled"] = "true",
                 ["MembershipEncryption:Key"] = key,
                 ["MembershipMail:Mode"] = "Log"
@@ -234,8 +234,8 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
         var enabledConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;",
-                ["ClubMembership:Enabled"] = "true",
+                ["ConnectionStrings:MembershipDb"] = "Server=localhost;Database=Dummy;",
+                ["Membership:Enabled"] = "true",
                 ["MembershipPurge:Enabled"] = "true",
                 ["MembershipEncryption:Key"] = key,
                 ["MembershipMail:Mode"] = "Log"

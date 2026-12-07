@@ -171,7 +171,7 @@ public sealed class PageInputModelBindingTests : IDisposable
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ClubMembership:PublicBaseUrl"] = "https://verein.example.org"
+                ["Membership:PublicBaseUrl"] = "https://verein.example.org"
             })
             .Build();
 

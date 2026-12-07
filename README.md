@@ -1,13 +1,14 @@
 # VereinMember
 
-An add-on member management system for the ClubSite sports club website.
+VereinMember is a host-agnostic ASP.NET Core Razor Class Library (RCL) for
+membership registration, profiles, family groups, administration, and email
+invitations. It can be integrated into any ASP.NET Core site; ClubSite is one
+optional host.
 
 ## Project Status
 
-**Phase 3 — Operational Readiness & v1.0 Release (active):**
-- **Phase 1 (Foundation & Security Hardening):** completed and merged on `main` (fail-closed AES-256-GCM encryption, atomic invitation tokens, audit snapshot redaction on erasure/purge, no REST API surface).
-- **Phase 2 & 2.5 (Core Workflows & Refactoring R1–R6):** completed and merged (PRs `#20`–`#27`), **125 / 125** automated tests passing in CI.
-- **Phase 3 (in progress):** documentation reconciliation, operations/backup runbook (`docs/OPERATIONS.md`), staging browser acceptance, and production release readiness.
+The library targets .NET 8 and is built and tested independently of its hosting
+site. It does not include a standalone executable web application.
 
 ## Structure
 
@@ -32,7 +33,7 @@ VereinMember/
 │       ├── Services/          # Business logic interfaces + implementations
 │       └── Extensions/        # DI registration helpers
 └── tests/
-    ├── VereinMember.Tests/    # 125 unit, service, SQL projection & HTTP tests
+    ├── VereinMember.Tests/    # Unit, service, SQL projection & HTTP tests
     └── VereinMember.E2ETests/ # Playwright tests with an independent minimal host
 ```
 
@@ -50,12 +51,83 @@ pwsh tests/VereinMember.E2ETests/bin/Release/net8.0/playwright.ps1 install chrom
 dotnet test VereinMember.slnx --no-build --configuration Release --verbosity minimal
 ```
 
-## Development Lifecycle
+## Hosting
 
-1. Development in `Membership/` as standalone RCL
-2. ClubSite adds project reference → integration tested in same solution
-3. Stable → PR into ClubSite main branch
-4. Module can later be extracted as independent service if needed
+Add a project or package reference, configure an authentication cookie for the
+library's Identity sign-in, register Razor Pages and the library services, then
+map Razor Pages in the host:
+
+```csharp
+builder.Services
+    .AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
+builder.Services.AddAuthorization();
+builder.Services.ConfigureApplicationCookie(options =>
+    options.LoginPath = "/Membership/Login");
+builder.Services
+    .AddRazorPages()
+    .AddApplicationPart(typeof(VereinMember.AppModule).Assembly);
+builder.Services.AddVereinMember(builder.Configuration);
+
+var app = builder.Build();
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapRazorPages();
+```
+
+Import `Microsoft.AspNetCore.Identity` and `VereinMember.Extensions` for the
+registration calls above.
+
+The host must configure authentication and authorization. VereinMember uses its
+own ASP.NET Core Identity store (`MembershipUser`); it does not depend on the
+host's Identity database, Piranha, or ClubSite services.
+
+### Layout and styles
+
+Membership pages use the library's default layout and responsive stylesheet
+from `_content/VereinMember/css/membership.css`. To use a host-owned layout,
+configure its Razor path:
+
+```json
+{
+  "MembershipUi": {
+    "LayoutPath": "/Pages/_Layout.cshtml"
+  }
+}
+```
+
+The default is
+`/Areas/Membership/Pages/Shared/_Layout.cshtml`. A host can also configure
+`MembershipUiOptions.LayoutPath` in dependency injection. Custom layouts should
+render the optional `script` section used by membership pages. Replacing the
+layout also replaces its stylesheet link; include
+`/_content/VereinMember/css/membership.css` in a custom layout to reuse the
+library styles.
+
+### ClubSite example
+
+ClubSite can host the same RCL by referencing it and calling
+`AddVereinMember(configuration)` from its service registration. ClubSite-specific
+layouts, authentication, and URL redirects remain host choices; none are
+required by the library.
+
+## Configuration
+
+| Key | Purpose |
+|---|---|
+| `ConnectionStrings:MembershipDb` | SQL Server connection string for the membership database. |
+| `Membership:Enabled` | Enables membership endpoints; defaults to `false` when omitted. |
+| `Membership:PublicBaseUrl` | Trusted HTTPS origin used to build invitation/activation links. HTTP is accepted only for loopback development. |
+| `MembershipEncryption:Key` or `MEMBERSHIP_ENCRYPTION_KEY` | Base64-encoded 32-byte AES-256-GCM key. Startup fails if missing or invalid. |
+| `MembershipMail:Mode` | Required `File`, `Smtp`, or `Log` delivery mode. SMTP requires verified TLS settings. |
+| `MembershipUi:LayoutPath` | Optional host layout path; defaults to the RCL layout. |
+
+`MEMBERSHIP_CONNECTION_STRING` is used by the design-time EF Core factory.
+`ClubMembership:Enabled`, `ClubMembership:PublicBaseUrl`,
+`ConnectionStrings:ClubMembershipDb`, and `ConnectionStrings:VolleyballClub`
+remain supported as deprecated aliases. Prefer the generic names above for new
+hosts.
 
 ## Reference Data (Departments and Fees)
 
@@ -63,7 +135,7 @@ dotnet test VereinMember.slnx --no-build --configuration Release --verbosity min
 
 Maintain them with SQL against the membership database:
 
-- Seed script: `shared-config/seed/seed-membership.sql` (departments + fee groups)
+- Provision reference data through the hosting site's database deployment process.
 - Tables: `Membership.Department`, `Membership.MembershipFee`
 
 ### Rules to follow
@@ -78,22 +150,6 @@ Maintain them with SQL against the membership database:
 4. **Departments are optional** on a member (`DepartmentId` is nullable). Removing a department referenced by members leaves a dangling id, so deactivate by renaming instead of deleting.
 
 After changing reference data, no application restart is required — the forms read the tables on each request.
-
-## ClubSite integration
-
-VereinMember owns `/Membership`, including the **Anmelden**, **Abmelden**,
-**Registrieren**, **Mein Profil**, and **Administration** navigation. The landing
-page resolves the current user through the membership store, so a CMS login that
-shares the authentication cookie is not treated as a member login.
-
-The host site remains responsible for its layout and menu. No membership-specific
-menu code or configuration is required when the CMS page is placed in a submenu.
-
-An existing CMS page may keep the old `/mitglieder-bereich` URL and its sitemap
-position, but must use a **permanent redirect** to `/Membership`. This avoids two
-owners rendering the same public page. Configure that redirect in Piranha Manager
-(or through the CMS API); membership links and authorization do not belong in
-ClubSite's generic `Page.cshtml`.
 
 ## Registration declarations
 
@@ -112,14 +168,14 @@ The migration `AddRegistrationConsents` adds the corresponding storage.
 - .NET 8 + ASP.NET Core
 - Entity Framework Core 9 + SQL Server
 - Razor Pages (Areas/Membership)
-- Piranha Identity (shared auth)
+- ASP.NET Core Identity (independent membership accounts)
 - xUnit + WebApplicationFactory (testing)
 - Playwright for .NET (browser integration tests)
 
-The [browser integration tests](tests/VereinMember.E2ETests/README.md) run against
-the module's real Razor Pages without a ClubSite or Piranha dependency. They use
-an isolated SQLite database and local `.eml` delivery.
+The [browser integration tests](tests/VereinMember.E2ETests/README.md) exercise
+the library's Razor Pages through an independent ASP.NET Core test host, using
+SQLite and local `.eml` delivery.
 
 ## License
 
-MIT — same as ClubSite
+MIT

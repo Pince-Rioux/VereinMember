@@ -5,6 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 using VereinMember.Data.EntityConfigurations;
 using VereinMember.Extensions;
 using VereinMember.Services.Encryption;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using VereinMember.Data;
+using VereinMember.Options;
 
 namespace VereinMember.Tests.Services;
 
@@ -116,7 +120,7 @@ public class FoundationConfigTests
             var config = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;"
+                    ["ConnectionStrings:MembershipDb"] = "Server=localhost;Database=Dummy;"
                 })
                 .Build();
 
@@ -128,6 +132,55 @@ public class FoundationConfigTests
         {
             Environment.SetEnvironmentVariable("MEMBERSHIP_ENCRYPTION_KEY", previous);
         }
+    }
+
+    [Fact]
+    public void AddVereinMember_PrefersHostAgnosticConfigurationAndBindsLayoutOverride()
+    {
+        var services = new ServiceCollection();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Membership:Enabled"] = "false",
+                ["ClubMembership:Enabled"] = "true",
+                ["ConnectionStrings:MembershipDb"] = "Server=localhost;Database=Membership;",
+                ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Legacy;",
+                ["MembershipEncryption:Key"] = TestEncryptionKey.Value,
+                ["MembershipMail:Mode"] = "Log",
+                ["MembershipUi:LayoutPath"] = "/Pages/_Layout.cshtml"
+            })
+            .Build();
+
+        services.AddVereinMember(config);
+        ServiceCollectionExtensions.Enabled.Should().BeFalse();
+
+        using var provider = services.BuildServiceProvider();
+        using var db = provider.GetRequiredService<MembershipDbContext>();
+        db.Database.GetConnectionString().Should().Contain("Database=Membership");
+        provider.GetRequiredService<IOptions<MembershipUiOptions>>().Value.LayoutPath
+            .Should().Be("/Pages/_Layout.cshtml");
+    }
+
+    [Fact]
+    public void AddVereinMember_SupportsLegacyConfigurationAliases()
+    {
+        var services = new ServiceCollection();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ClubMembership:Enabled"] = "true",
+                ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Legacy;",
+                ["MembershipEncryption:Key"] = TestEncryptionKey.Value,
+                ["MembershipMail:Mode"] = "Log"
+            })
+            .Build();
+
+        services.AddVereinMember(config);
+        ServiceCollectionExtensions.Enabled.Should().BeTrue();
+
+        using var provider = services.BuildServiceProvider();
+        using var db = provider.GetRequiredService<MembershipDbContext>();
+        db.Database.GetConnectionString().Should().Contain("Database=Legacy");
     }
 
     [Fact]
