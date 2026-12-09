@@ -19,6 +19,7 @@ namespace VereinMember.Services;
 public sealed class MembershipAdminBootstrapper(
     IServiceScopeFactory scopeFactory,
     IOptions<MembershipBootstrapOptions> options,
+    IHostEnvironment environment,
     ILogger<MembershipAdminBootstrapper> logger) : IHostedService
 {
     public const string MustChangePasswordClaimType = "vm:must_change_password";
@@ -30,6 +31,13 @@ public sealed class MembershipAdminBootstrapper(
         var opts = options.Value;
         if (!opts.Enabled || !VereinMember.Extensions.ServiceCollectionExtensions.Enabled)
         {
+            return;
+        }
+        if (!IsAllowedEnvironment(environment.EnvironmentName))
+        {
+            logger.LogWarning(
+                "Membership bootstrap is disabled outside Development/Test environments. Current environment: {Environment}",
+                environment.EnvironmentName);
             return;
         }
 
@@ -87,6 +95,11 @@ public sealed class MembershipAdminBootstrapper(
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    internal static bool IsAllowedEnvironment(string environmentName) =>
+        string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(environmentName, "Test", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(environmentName, "Testing", StringComparison.OrdinalIgnoreCase);
 
     internal static async Task<bool> HasMustChangeClaimAsync(UserManager<MembershipUser> userManager, MembershipUser user)
     {
