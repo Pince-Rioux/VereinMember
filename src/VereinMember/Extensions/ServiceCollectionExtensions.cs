@@ -130,6 +130,13 @@ public static class ServiceCollectionExtensions
 
         services.AddMembershipAuthorization();
 
+        // Opt-in bootstrap of the first Admin (test/development only, see MembershipBootstrapOptions).
+        services.Configure<MembershipBootstrapOptions>(configuration.GetSection(MembershipBootstrapOptions.SectionName));
+        services.AddHostedService<MembershipAdminBootstrapper>();
+
+        // Forces password change for accounts flagged at bootstrap (applies to all membership pages).
+        services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add<MustChangePasswordFilter>());
+
         return services;
     }
 }
