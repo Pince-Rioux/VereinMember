@@ -2,8 +2,9 @@ namespace VereinMember.Services;
 
 /// <summary>
 /// Opt-in bootstrap of the first membership administrator.
-/// Disabled by default. Intended for test/development databases only.
-/// Example (environment): Membership__BootstrapAdmin__Enabled=true
+/// Disabled by default. When enabled, configure an email and initial password explicitly.
+/// Environment variables: Membership__BootstrapAdmin__Enabled=true,
+/// Membership__BootstrapAdmin__Email=admin@example.org. Store the initial password as a secret.
 /// </summary>
 public sealed class MembershipBootstrapOptions
 {
@@ -11,8 +12,23 @@ public sealed class MembershipBootstrapOptions
 
     public bool Enabled { get; set; }
 
-    public string Email { get; set; } = "admin@clubsite.test";
+    public string Email { get; set; } = string.Empty;
 
-    /// <summary>Initial password. The account must change it at first login.</summary>
-    public string InitialPassword { get; set; } = "Password";
+    /// <summary>The initial password, which must satisfy the configured Identity password policy.</summary>
+    public string InitialPassword { get; set; } = string.Empty;
+
+    internal void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Email))
+        {
+            throw new InvalidOperationException(
+                $"{SectionName}:Email must be configured when membership bootstrap is enabled.");
+        }
+
+        if (string.IsNullOrWhiteSpace(InitialPassword))
+        {
+            throw new InvalidOperationException(
+                $"{SectionName}:InitialPassword must be configured when membership bootstrap is enabled.");
+        }
+    }
 }

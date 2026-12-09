@@ -19,7 +19,6 @@ namespace VereinMember.Services;
 public sealed class MembershipAdminBootstrapper(
     IServiceScopeFactory scopeFactory,
     IOptions<MembershipBootstrapOptions> options,
-    IHostEnvironment environment,
     ILogger<MembershipAdminBootstrapper> logger) : IHostedService
 {
     public const string MustChangePasswordClaimType = "vm:must_change_password";
@@ -33,21 +32,14 @@ public sealed class MembershipAdminBootstrapper(
         {
             return;
         }
-        if (!IsAllowedEnvironment(environment.EnvironmentName))
-        {
-            logger.LogWarning(
-                "Membership bootstrap is disabled outside Development/Test environments. Current environment: {Environment}",
-                environment.EnvironmentName);
-            return;
-        }
+        opts.Validate();
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<MembershipUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<MembershipUser>>();
 
-        // Creates the database and applies pending migrations (test/development only).
+        // Applies pending migrations when explicitly enabled by the host configuration.
         await context.Database.MigrateAsync(cancellationToken);
 
         foreach (var role in Roles)
@@ -80,10 +72,7 @@ public sealed class MembershipAdminBootstrapper(
                 Email = email,
                 EmailConfirmed = true
             };
-            // Set the hash directly: the initial password intentionally bypasses the
-            // complexity validator (it has no digit). The user must change it at first login.
-            user.PasswordHash = hasher.HashPassword(user, opts.InitialPassword);
-            var created = await userManager.CreateAsync(user);
+            var created = await userManager.CreateAsync(user, opts.InitialPassword);
             if (!created.Succeeded)
             {
                 logger.LogError("Bootstrap admin could not be created: {Errors}",
@@ -116,11 +105,6 @@ public sealed class MembershipAdminBootstrapper(
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    internal static bool IsAllowedEnvironment(string environmentName) =>
-        string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(environmentName, "Test", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(environmentName, "Testing", StringComparison.OrdinalIgnoreCase);
 
     internal static async Task<bool> HasMustChangeClaimAsync(UserManager<MembershipUser> userManager, MembershipUser user)
     {

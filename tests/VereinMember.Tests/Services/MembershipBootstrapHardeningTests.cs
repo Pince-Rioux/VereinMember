@@ -13,15 +13,21 @@ namespace VereinMember.Tests.Services;
 
 public class MembershipBootstrapHardeningTests
 {
-    [Theory]
-    [InlineData("Development", true)]
-    [InlineData("Test", true)]
-    [InlineData("Testing", true)]
-    [InlineData("Staging", false)]
-    [InlineData("Production", false)]
-    public void BootstrapEnvironment_IsRestrictedToTestEnvironments(string environmentName, bool expected)
+    [Fact]
+    public void BootstrapOptions_RequireExplicitCredentials()
     {
-        MembershipAdminBootstrapper.IsAllowedEnvironment(environmentName).Should().Be(expected);
+        var options = new MembershipBootstrapOptions();
+
+        var missingEmail = () => options.Validate();
+        missingEmail.Should().Throw<InvalidOperationException>().WithMessage("*Email*");
+
+        options.Email = "admin@example.org";
+        var missingPassword = () => options.Validate();
+        missingPassword.Should().Throw<InvalidOperationException>().WithMessage("*InitialPassword*");
+
+        options.InitialPassword = "StrongPassword123";
+        var validOptions = () => options.Validate();
+        validOptions.Should().NotThrow();
     }
 
     [Fact]

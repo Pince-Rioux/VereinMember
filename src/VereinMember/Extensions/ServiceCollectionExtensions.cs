@@ -130,7 +130,7 @@ public static class ServiceCollectionExtensions
 
         services.AddMembershipAuthorization();
 
-        // Opt-in bootstrap of the first Admin (test/development only, see MembershipBootstrapOptions).
+        // Opt-in bootstrap of the first Admin; configure credentials explicitly, especially in production.
         services.Configure<MembershipBootstrapOptions>(configuration.GetSection(MembershipBootstrapOptions.SectionName));
         services.AddHostedService<MembershipAdminBootstrapper>();
 
