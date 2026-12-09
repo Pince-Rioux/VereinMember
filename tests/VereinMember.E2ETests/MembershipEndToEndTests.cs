@@ -80,7 +80,11 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_Email").FillAsync(email);
         await page.Locator("#Input_Password").FillAsync(password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(host.BaseUrl + "/Membership/Profile");
+        await page.WaitForURLAsync(host.BaseUrl + "/Membership/Profile", new()
+        {
+            Timeout = 15_000,
+            WaitUntil = WaitUntilState.DOMContentLoaded
+        });
 
         await page.Locator("#Input_Phone").FillAsync("01234 567890");
         await page.Locator("#Input_City").FillAsync("Neue Teststadt");
