@@ -65,7 +65,14 @@ public class ChangePasswordModel(
         var claims = await userManager.GetClaimsAsync(user);
         foreach (var claim in claims.Where(c => c.Type == MembershipAdminBootstrapper.MustChangePasswordClaimType))
         {
-            await userManager.RemoveClaimAsync(user, claim);
+            var claimRemoved = await userManager.RemoveClaimAsync(user, claim);
+            if (!claimRemoved.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty,
+                    "Das Passwort wurde geändert, aber der Sicherheitsstatus konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.");
+                await signInManager.RefreshSignInAsync(user);
+                return Page();
+            }
         }
 
         await signInManager.RefreshSignInAsync(user);

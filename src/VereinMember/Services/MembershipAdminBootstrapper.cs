@@ -54,7 +54,14 @@ public sealed class MembershipAdminBootstrapper(
         {
             if (!await roleManager.RoleExistsAsync(role))
             {
-                await roleManager.CreateAsync(new IdentityRole(role));
+                var roleCreated = await roleManager.CreateAsync(new IdentityRole(role));
+                if (!roleCreated.Succeeded)
+                {
+                    logger.LogError("Bootstrap role {Role} could not be created: {Errors}",
+                        role,
+                        string.Join("; ", roleCreated.Errors.Select(e => e.Code)));
+                    return;
+                }
             }
         }
 
@@ -85,10 +92,24 @@ public sealed class MembershipAdminBootstrapper(
             }
         }
 
-        await userManager.AddToRoleAsync(user, "Admin");
+        var roleAssigned = await userManager.AddToRoleAsync(user, "Admin");
+        if (!roleAssigned.Succeeded)
+        {
+            logger.LogError("Bootstrap admin {Email} could not be assigned the Admin role: {Errors}",
+                email,
+                string.Join("; ", roleAssigned.Errors.Select(e => e.Code)));
+            return;
+        }
         if (!await HasMustChangeClaimAsync(userManager, user))
         {
-            await userManager.AddClaimAsync(user, new Claim(MustChangePasswordClaimType, "true"));
+            var claimAdded = await userManager.AddClaimAsync(user, new Claim(MustChangePasswordClaimType, "true"));
+            if (!claimAdded.Succeeded)
+            {
+                logger.LogError("Bootstrap admin {Email} could not be flagged for a password change: {Errors}",
+                    email,
+                    string.Join("; ", claimAdded.Errors.Select(e => e.Code)));
+                return;
+            }
         }
 
         logger.LogWarning("Bootstrap admin {Email} created. Password change is required at first login.", email);
