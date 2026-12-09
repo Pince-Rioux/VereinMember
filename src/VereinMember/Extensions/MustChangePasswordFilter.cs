@@ -14,20 +14,59 @@ namespace VereinMember.Extensions;
 /// </summary>
 public sealed class MustChangePasswordFilter(UserManager<MembershipUser> userManager) : IAsyncPageFilter
 {
-    private static readonly string[] AllowedRelativePaths =
+    private static readonly string[] AllowedPaths =
     [
-        "/Areas/Membership/Pages/ChangePassword.cshtml",
-        "/Areas/Membership/Pages/Login.cshtml",
-        "/Areas/Membership/Pages/Logout.cshtml"
+        "Membership/ChangePassword",
+        "Membership/Login",
+        "Membership/Logout",
+        "Areas/Membership/Pages/ChangePassword.cshtml",
+        "Areas/Membership/Pages/Login.cshtml",
+        "Areas/Membership/Pages/Logout.cshtml"
     ];
+
+    internal static bool IsMembershipPage(PageActionDescriptor? descriptor)
+    {
+        if (descriptor is null)
+        {
+            return false;
+        }
+        if (string.Equals(descriptor.AreaName, "Membership", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var relativePath = Normalize(descriptor.RelativePath);
+        var viewEnginePath = Normalize(descriptor.ViewEnginePath);
+        return relativePath.Contains("Areas/Membership/", StringComparison.OrdinalIgnoreCase) ||
+               viewEnginePath.StartsWith("Membership/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsAllowedPage(PageActionDescriptor? descriptor)
+    {
+        if (descriptor is null)
+        {
+            return false;
+        }
+
+        var relativePath = Normalize(descriptor.RelativePath);
+        var viewEnginePath = Normalize(descriptor.ViewEnginePath);
+        return AllowedPaths.Any(path =>
+            string.Equals(relativePath, path, StringComparison.OrdinalIgnoreCase) ||
+            relativePath.EndsWith($"/{path}", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(viewEnginePath, path, StringComparison.OrdinalIgnoreCase) ||
+            viewEnginePath.EndsWith($"/{path}", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string Normalize(string? path) =>
+        (path ?? string.Empty).Replace('\\', '/').TrimStart('/');
 
     public Task OnPageHandlerSelectionAsync(PageHandlerSelectedContext context) => Task.CompletedTask;
 
     public async Task OnPageHandlerExecutionAsync(PageHandlerExecutingContext context, PageHandlerExecutionDelegate next)
     {
-        var relativePath = (context.ActionDescriptor as Microsoft.AspNetCore.Mvc.RazorPages.PageActionDescriptor)?.RelativePath ?? string.Empty;
-        var isMembershipPage = relativePath.Contains("/Areas/Membership/", StringComparison.OrdinalIgnoreCase);
-        var isAllowed = AllowedRelativePaths.Any(p => relativePath.EndsWith(p, StringComparison.OrdinalIgnoreCase));
+        var descriptor = context.ActionDescriptor as PageActionDescriptor;
+        var isMembershipPage = IsMembershipPage(descriptor);
+        var isAllowed = IsAllowedPage(descriptor);
 
         if (isMembershipPage && !isAllowed && context.HttpContext.User.Identity?.IsAuthenticated == true)
         {
