@@ -23,7 +23,7 @@ public sealed class MembershipAdminBootstrapper(
 {
     public const string MustChangePasswordClaimType = "vm:must_change_password";
 
-    private static readonly string[] Roles = ["Admin", "Editor", "Viewer", "Member"];
+    private static readonly string[] Roles = ["Admin", "Member"];
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
