@@ -1,12 +1,8 @@
+@using Microsoft.Extensions.Options
+@using VereinMember.Configuration
+@inject IOptions<MembershipUiOptions> MembershipUiOptionsAccessor
 @{
-    // Use the host's ClubSite layout for consistent chrome.
-    Layout = "/Pages/_Layout.cshtml";
+    Layout = string.IsNullOrWhiteSpace(MembershipUiOptionsAccessor.Value.LayoutPath)
+        ? MembershipUiOptions.DefaultLayoutPath
+        : MembershipUiOptionsAccessor.Value.LayoutPath;
 }
-
-@*
-    ClubSite-CSS-Links direkt mit absoluten Pfaden.
-*@
-<link rel="stylesheet" href="/assets/css/bootstrap.min.css">
-<link rel="stylesheet" href="/assets/fonts/fonts-lato-raleway.css">
-<link rel="stylesheet" href="/assets/css/style.min.css">
-<link href="/assets/css/fontawesome/fontawesome.min.css" rel="stylesheet">

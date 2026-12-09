@@ -1,9 +1,8 @@
 namespace VereinMember.Services;
 
 /// <summary>
-/// Abstraction for operations that require the host application's Identity infrastructure.
-/// The host (ClubSite) implements this interface to provide password management
-/// and email sending, which depend on Piranha Identity and the host's MailService.
+/// Abstraction for membership account and invitation operations backed by the
+/// library's independent Identity store and configured email sender.
 /// </summary>
 public interface IMemberAccountService
 {

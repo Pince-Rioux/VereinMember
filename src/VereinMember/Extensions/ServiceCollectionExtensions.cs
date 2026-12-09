@@ -12,14 +12,15 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Security.Cryptography;
+using VereinMember.Configuration;
 
 namespace VereinMember.Extensions;
 
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Set by ClubSite based on ClubMembership.Enabled in AppSettings.
-    /// Checked by Membership _ViewStart to block pages when disabled.
+    /// Indicates whether membership pages are enabled for the current host.
+    /// Checked by RequireMembershipEnabledAttribute.
     /// </summary>
     public static bool Enabled = true;
     public static IServiceCollection AddVereinMember(
@@ -27,10 +28,12 @@ public static class ServiceCollectionExtensions
         IConfiguration configuration)
     {
         // Validate required configuration first before mutating static module state
-        var enabled = configuration.GetValue<bool>("ClubMembership:Enabled");
-        var connStr = configuration.GetConnectionString("ClubMembershipDb")
+        var enabled = configuration.GetValue<bool?>("Membership:Enabled")
+                      ?? configuration.GetValue<bool>("ClubMembership:Enabled");
+        var connStr = configuration.GetConnectionString("MembershipDb")
+                      ?? configuration.GetConnectionString("ClubMembershipDb")
                       ?? configuration.GetConnectionString("VolleyballClub")
-                      ?? throw new InvalidOperationException("No valid connection string found. Configure 'ClubMembershipDb' or 'VolleyballClub'.");
+                      ?? throw new InvalidOperationException("No valid connection string found. Configure 'MembershipDb'.");
 
         // Add AES-256-GCM encryption for sensitive personal data (fail closed if key is missing)
         var key = configuration["MembershipEncryption:Key"];
@@ -66,8 +69,9 @@ public static class ServiceCollectionExtensions
         // Register the Membership DbContext (now includes Identity tables in Membership schema)
         services.AddDbContext<MembershipDbContext>(options =>
             options.UseSqlServer(connStr));
+        services.Configure<MembershipUiOptions>(configuration.GetSection(MembershipUiOptions.SectionName));
 
-        // Register Identity for the Membership module (independent from Piranha Identity)
+        // Register Identity for the library-owned membership accounts.
         services.AddIdentityCore<MembershipUser>(options =>
             {
                 // Password requirements for member accounts

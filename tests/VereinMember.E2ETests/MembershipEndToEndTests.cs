@@ -6,6 +6,23 @@ namespace VereinMember.E2ETests;
 public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFixture<MembershipTestHost>
 {
     [Fact]
+    public async Task MembershipPages_UseTheLibraryLayoutAndStylesByDefault()
+    {
+        await using var page = await host.NewPageAsync();
+
+        var response = await page.GotoAsync("/Membership/Login");
+        Assert.NotNull(response);
+        Assert.True(response.Ok, $"Expected the login page, got HTTP {response.Status}.");
+        Assert.Contains("/_content/VereinMember/css/membership.css",
+            await page.Locator("head").InnerHTMLAsync());
+
+        response = await page.GotoAsync("/_content/VereinMember/css/membership.css");
+        Assert.NotNull(response);
+        Assert.True(response.Ok, $"Expected the RCL stylesheet, got HTTP {response.Status}.");
+        Assert.Contains(".membership-header", await page.Locator("body").InnerTextAsync());
+    }
+
+    [Fact]
     public async Task Profile_RequiresAuthentication()
     {
         await using var page = await host.NewPageAsync();

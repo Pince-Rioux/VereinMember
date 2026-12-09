@@ -36,9 +36,9 @@ public sealed class MailHardeningTests : IDisposable
     {
         var values = new Dictionary<string, string?>
         {
-            ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;",
+            ["ConnectionStrings:MembershipDb"] = "Server=localhost;Database=Dummy;",
             ["MembershipEncryption:Key"] = TestEncryptionKey.Value,
-            ["ClubMembership:PublicBaseUrl"] = "https://verein.example"
+            ["Membership:PublicBaseUrl"] = "https://verein.example"
         };
         foreach (var (key, value) in entries) values[key] = value;
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
@@ -103,7 +103,7 @@ public sealed class MailHardeningTests : IDisposable
     public void ActivationUrl_RejectsMissingOrUntrustedOrigin(string? origin)
     {
         var url = new Mock<IUrlHelper>();
-        var act = () => ActivationUrlBuilder.Build(url.Object, "secret", Config(("ClubMembership:PublicBaseUrl", origin)));
+        var act = () => ActivationUrlBuilder.Build(url.Object, "secret", Config(("Membership:PublicBaseUrl", origin)));
         act.Should().Throw<InvalidOperationException>();
         url.VerifyNoOtherCalls();
     }

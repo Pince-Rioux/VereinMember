@@ -4,6 +4,10 @@
 
 This module handles **personenbezogene Daten** (Art. 4(1) DSGVO) of Verein members. The following measures implement the **DSGVO principles** (Art. 5) and **security requirements** (Art. 32).
 
+VereinMember is a Razor Class Library and cannot enforce deployment controls
+such as HTTPS, HSTS, cookie policy, or session lifetime. Each host must verify
+those controls in its own ASP.NET Core configuration.
+
 ---
 
 ## 1. Data Minimization (Art. 5(1)(c))
@@ -11,8 +15,8 @@ This module handles **personenbezogene Daten** (Art. 4(1) DSGVO) of Verein membe
 | Measure | Implementation |
 |---|---|
 | Only essential fields | Data dictionary defines required vs optional fields. `Notes` field discouraged for sensitive data |
-| No redundant storage | Member data stored only in Membership schema. No duplicate contact info in Piranha tables |
-| Configurable form fields | Optional fields can be hidden via configuration — only show what the Verein actually needs |
+| No redundant storage | Membership records are stored in the library-owned Membership schema |
+| Form fields | Forms expose the fields implemented by the RCL; field-level customization is not a host configuration option |
 | Guardian link stored only for Youth | `GuardianMemberId` populated only when the member's fee category is Youth |
 | Family group data stored only for Family | `FamilyGroupId` populated only when the member's fee category is Family |
 
@@ -78,15 +82,15 @@ No field is stored "just in case."
 | Level | Implementation |
 |---|---|
 | Database-level | SQL Server TDE (operational responsibility of host — documented requirement) |
-| Column-level (IBAN/BIC) | `Always Encrypted` or custom AES-256-GCM encryption at application level |
-| Connection string | Stored in encrypted configuration file, never hardcoded |
+| Column-level (IBAN/BIC) | AES-256-GCM application-level encryption using the configured membership key |
+| Connection string | Host responsibility: store in a secret manager or protected configuration, never hardcode |
 
 ### In Transit
 
 | Channel | Measure |
 |---|---|
-| Web UI | HTTPS enforced (ClubSite already redirects to HTTPS) |
-| API | HTTPS only |
+| Web UI | Host must enforce HTTPS |
+| API | No public API endpoints are provided by the RCL |
 | DB connection | `Encrypt=True; TrustServerCertificate=False` in connection string |
 
 ---
@@ -184,14 +188,14 @@ Technisch-organisatorische Maßnahmen: Siehe dieses Dokument
 
 | Check | Status | Verified |
 |---|---|---|
-| HTTPS only | ClubSite default | ✓ |
-| HSTS enabled | ClubSite default | ✓ |
+| HTTPS only | Must be enforced by the host | Host verification required |
+| HSTS enabled | Must be configured by the host | Host verification required |
 | CSRF protection on all POST | `AutoValidateAntiforgeryToken` | planned |
 | SQL injection prevention | Parameterized queries (EF Core) | ✓ (by design) |
 | XSS protection | Razor auto-encoding | ✓ (by design) |
 | Rate limiting on auth endpoints | TBD | planned |
-| Session timeout | 60 min (ClubSite default) | ✓ |
-| Secure cookies | SameSite=Strict, HttpOnly | ✓ |
+| Session timeout | Set by the host's authentication configuration | Host verification required |
+| Secure cookies | Set by the host's authentication configuration | Host verification required |
 | No sensitive data in URLs | All IDs via POST body or route params | planned |
 | Guardian re-assignment before erasure | Blocked if dependents exist | planned |
 | Dependency vulnerability scanning | `dotnet list package --vulnerable` | CI planned |

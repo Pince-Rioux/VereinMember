@@ -6,7 +6,7 @@ using VereinMember.Extensions;
 
 /// <summary>
 /// Entry point for the VereinMember plugin/module.
-/// Called by ClubSite's <c>AppModuleLoader</c> via reflection at startup.
+/// Hosts can call <see cref="ConfigureServices"/> from their startup code.
 /// </summary>
 public static class AppModule
 {

@@ -337,6 +337,17 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         var urlHelper = new Mock<IUrlHelper>();
         urlHelper.Setup(u => u.Action(It.IsAny<UrlActionContext>())).Returns("https://fallback.example/Membership/Activate?token=abc");
 
+        var hostAgnosticConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Membership:PublicBaseUrl"] = "https://members.example.org/",
+                ["ClubMembership:PublicBaseUrl"] = "https://legacy.example.org/"
+            })
+            .Build();
+
+        ActivationUrlBuilder.Build(urlHelper.Object, "tok+1/2", hostAgnosticConfig)
+            .Should().Be("https://members.example.org/Membership/Activate?token=tok%2B1%2F2");
+
         var httpsConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -350,7 +361,7 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         var insecureConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ClubMembership:PublicBaseUrl"] = "http://evil.example.com"
+                ["Membership:PublicBaseUrl"] = "http://evil.example.com"
             })
             .Build();
 
@@ -366,7 +377,7 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:ClubMembershipDb"] = "Server=localhost;Database=Dummy;",
+                ["ConnectionStrings:MembershipDb"] = "Server=localhost;Database=Dummy;",
                 ["MembershipEncryption:Key"] = TestEncryptionKey.Value,
                 ["MembershipMail:Mode"] = "Smtp"
             })
