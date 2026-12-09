@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VereinMember.Areas.Membership.Pages;
 using VereinMember.Extensions;
@@ -116,6 +117,6 @@ public class MembershipBootstrapHardeningTests
             Options.Create(new IdentityOptions()),
             Mock.Of<ILogger<SignInManager<MembershipUser>>>(),
             Mock.Of<Microsoft.AspNetCore.Authentication.IAuthenticationSchemeProvider>(),
-            new UserConfirmation<MembershipUser>());
+            Mock.Of<IUserConfirmation<MembershipUser>>());
     }
 }
