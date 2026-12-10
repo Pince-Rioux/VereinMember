@@ -45,7 +45,7 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await using var page = await host.NewPageAsync();
 
         await LoginAsync(page, initialPassword);
-        await page.WaitForURLAsync("**/Membership/ChangePassword");
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/ChangePassword");
         await page.GotoAsync("/Membership/Profile");
         Assert.Equal(host.BaseUrl + "/Membership/ChangePassword", page.Url);
         await page.GotoAsync("/HostAdmin");
@@ -54,13 +54,13 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
 
         await using var stalePage = await host.NewPageAsync();
         await LoginAsync(stalePage, initialPassword, "?returnUrl=%2FHostAdmin");
-        await stalePage.WaitForURLAsync("**/Membership/ChangePassword");
+        await Assertions.Expect(stalePage).ToHaveURLAsync(host.BaseUrl + "/Membership/ChangePassword");
 
         await page.Locator("#Input_CurrentPassword").FillAsync(initialPassword);
         await page.Locator("#Input_NewPassword").FillAsync(newPassword);
         await page.Locator("#Input_ConfirmPassword").FillAsync(newPassword);
         await page.GetByRole(AriaRole.Button, new() { Name = "Passwort speichern", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync("**/Membership/Admin");
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Admin");
         Assert.True((await page.GotoAsync("/HostAdmin"))!.Ok);
         await stalePage.GotoAsync("/HostAdmin");
         Assert.Contains("/Membership/AccessDenied", stalePage.Url);
@@ -71,7 +71,7 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await LoginAsync(freshPage, initialPassword);
         await freshPage.Locator(".alert-danger").WaitForAsync();
         await LoginAsync(freshPage, newPassword);
-        await freshPage.WaitForURLAsync("**/Membership/Admin");
+        await Assertions.Expect(freshPage).ToHaveURLAsync(host.BaseUrl + "/Membership/Admin");
 
         static async Task LoginAsync(IPage browserPage, string password, string query = "")
         {
@@ -110,7 +110,7 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_SepaMandateConsented").CheckAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Registrieren", Exact = true }).ClickAsync();
 
-        await page.WaitForURLAsync("**/Membership/RegisterConfirmation**");
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Membership/RegisterConfirmation(?:\\?.*)?$"));
         Assert.Contains(email, await page.Locator("main").InnerTextAsync());
 
         var invitationLink = await host.WaitForInvitationLinkAsync(email);
@@ -127,22 +127,22 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_Email").FillAsync(email);
         await page.Locator("#Input_Password").FillAsync(password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(host.BaseUrl + "/Membership/Profile", new()
-        {
-            Timeout = 15_000,
-            WaitUntil = WaitUntilState.DOMContentLoaded
-        });
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile", new() { Timeout = 15_000 });
 
         await page.Locator("#Input_Phone").FillAsync("01234 567890");
         await page.Locator("#Input_City").FillAsync("Neue Teststadt");
         await page.GetByRole(AriaRole.Button, new() { Name = "Speichern", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(host.BaseUrl + "/Membership/Profile");
-        Assert.Contains("Profil erfolgreich aktualisiert.", await page.Locator("main").InnerTextAsync());
+        await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Profil erfolgreich aktualisiert.");
+        Assert.Equal(host.BaseUrl + "/Membership/Profile", page.Url);
         Assert.Equal("Neue Teststadt", await page.Locator("#Input_City").InputValueAsync());
 
         await page.Locator("form").GetByRole(AriaRole.Link, new() { Name = "Abmelden", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(host.BaseUrl + "/Membership/Login");
-        await page.GotoAsync("/Membership/Profile");
-        Assert.StartsWith(host.BaseUrl + "/Membership/Login", page.Url);
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Anmelden", Exact = true }))
+            .ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Login");
+        await page.GotoAsync("/Membership/Profile", new() { WaitUntil = WaitUntilState.Commit });
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Login?ReturnUrl=%2FMembership%2FProfile");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Anmelden", Exact = true }))
+            .ToBeVisibleAsync(new() { Timeout = 15_000 });
     }
 }
