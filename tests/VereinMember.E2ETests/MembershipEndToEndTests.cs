@@ -36,6 +36,53 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
     }
 
     [Fact]
+    public async Task FirstAdminMustChangePasswordBeforeUsingMembership()
+    {
+        const string email = "browser-admin@example.test";
+        const string initialPassword = "InitialBrowser123";
+        const string newPassword = "NewBrowser123";
+        await host.ProvisionAdminAsync(email, initialPassword);
+        await using var page = await host.NewPageAsync();
+
+        await LoginAsync(page, initialPassword);
+        await page.WaitForURLAsync("**/Membership/ChangePassword");
+        await page.GotoAsync("/Membership/Profile");
+        Assert.Equal(host.BaseUrl + "/Membership/ChangePassword", page.Url);
+        await page.GotoAsync("/HostAdmin");
+        Assert.Contains("/Membership/AccessDenied", page.Url);
+        await page.GotoAsync("/Membership/ChangePassword");
+
+        await using var stalePage = await host.NewPageAsync();
+        await LoginAsync(stalePage, initialPassword, "?returnUrl=%2FHostAdmin");
+        await stalePage.WaitForURLAsync("**/Membership/ChangePassword");
+
+        await page.Locator("#Input_CurrentPassword").FillAsync(initialPassword);
+        await page.Locator("#Input_NewPassword").FillAsync(newPassword);
+        await page.Locator("#Input_ConfirmPassword").FillAsync(newPassword);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Passwort speichern", Exact = true }).ClickAsync();
+        await page.WaitForURLAsync("**/Membership/Admin");
+        Assert.True((await page.GotoAsync("/HostAdmin"))!.Ok);
+        await stalePage.GotoAsync("/HostAdmin");
+        Assert.Contains("/Membership/AccessDenied", stalePage.Url);
+        await stalePage.GotoAsync("/Membership/ChangePassword");
+        Assert.Equal(host.BaseUrl + "/Membership/Login", stalePage.Url);
+
+        await using var freshPage = await host.NewPageAsync();
+        await LoginAsync(freshPage, initialPassword);
+        await freshPage.Locator(".alert-danger").WaitForAsync();
+        await LoginAsync(freshPage, newPassword);
+        await freshPage.WaitForURLAsync("**/Membership/Admin");
+
+        static async Task LoginAsync(IPage browserPage, string password, string query = "")
+        {
+            await browserPage.GotoAsync("/Membership/Login" + query);
+            await browserPage.Locator("#Input_Email").FillAsync(email);
+            await browserPage.Locator("#Input_Password").FillAsync(password);
+            await browserPage.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
+        }
+    }
+
+    [Fact]
     public async Task Registration_Activation_Login_ProfileUpdate_And_Logout()
     {
         await using var page = await host.NewPageAsync();

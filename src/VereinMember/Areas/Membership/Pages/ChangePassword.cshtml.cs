@@ -21,9 +21,14 @@ public class ChangePasswordModel(
 
     public async Task<IActionResult> OnGetAsync()
     {
-        var user = await userManager.GetUserAsync(User);
+        var user = await signInManager.ValidateSecurityStampAsync(User);
         if (user is null)
         {
+            if (User.HasClaim(MembershipAdminBootstrapper.MustChangePasswordClaimType, "true"))
+            {
+                await signInManager.SignOutAsync();
+            }
+
             return RedirectToPage("/Login", new { area = "Membership" });
         }
 
@@ -33,9 +38,14 @@ public class ChangePasswordModel(
 
     public async Task<IActionResult> OnPostAsync()
     {
-        var user = await userManager.GetUserAsync(User);
+        var user = await signInManager.ValidateSecurityStampAsync(User);
         if (user is null)
         {
+            if (User.HasClaim(MembershipAdminBootstrapper.MustChangePasswordClaimType, "true"))
+            {
+                await signInManager.SignOutAsync();
+            }
+
             return RedirectToPage("/Login", new { area = "Membership" });
         }
 

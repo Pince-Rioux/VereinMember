@@ -1,8 +1,6 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using VereinMember.Models;
 using VereinMember.Services;
 
 namespace VereinMember.Extensions;
@@ -12,7 +10,7 @@ namespace VereinMember.Extensions;
 /// the password change page for every membership page except the allowed ones.
 /// Applied globally, so direct URLs cannot bypass the forced change.
 /// </summary>
-public sealed class MustChangePasswordFilter(UserManager<MembershipUser> userManager) : IAsyncPageFilter
+public sealed class MustChangePasswordFilter : IAsyncPageFilter
 {
     private static readonly string[] AllowedPaths =
     [
@@ -62,22 +60,18 @@ public sealed class MustChangePasswordFilter(UserManager<MembershipUser> userMan
 
     public Task OnPageHandlerSelectionAsync(PageHandlerSelectedContext context) => Task.CompletedTask;
 
-    public async Task OnPageHandlerExecutionAsync(PageHandlerExecutingContext context, PageHandlerExecutionDelegate next)
+    public Task OnPageHandlerExecutionAsync(PageHandlerExecutingContext context, PageHandlerExecutionDelegate next)
     {
         var descriptor = context.ActionDescriptor as PageActionDescriptor;
-        var isMembershipPage = IsMembershipPage(descriptor);
-        var isAllowed = IsAllowedPage(descriptor);
-
-        if (isMembershipPage && !isAllowed && context.HttpContext.User.Identity?.IsAuthenticated == true)
+        var user = context.HttpContext.User;
+        if (IsMembershipPage(descriptor) && !IsAllowedPage(descriptor) &&
+            user.Identity?.IsAuthenticated == true &&
+            user.HasClaim(MembershipAdminBootstrapper.MustChangePasswordClaimType, "true"))
         {
-            var user = await userManager.GetUserAsync(context.HttpContext.User);
-            if (user is not null && await MembershipAdminBootstrapper.HasMustChangeClaimAsync(userManager, user))
-            {
-                context.Result = new RedirectToPageResult("/ChangePassword", new { area = "Membership" });
-                return;
-            }
+            context.Result = new RedirectToPageResult("/ChangePassword", new { area = "Membership" });
+            return Task.CompletedTask;
         }
 
-        await next();
+        return next();
     }
 }

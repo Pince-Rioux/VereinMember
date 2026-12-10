@@ -88,6 +88,7 @@ public static class ServiceCollectionExtensions
             })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<MembershipDbContext>()
+            .AddClaimsPrincipalFactory<MembershipClaimsPrincipalFactory>()
             .AddSignInManager()
             .AddDefaultTokenProviders();
 

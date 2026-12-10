@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ using VereinMember.Models;
 namespace VereinMember.Services;
 
 /// <summary>
-/// Bootstraps default fee data and the first Admin account in an initialized membership database.
+/// Provisions the first Admin account in a migrated membership database.
 /// Runs only when <see cref="MembershipBootstrapOptions.Enabled"/> is true and
 /// no user is in the Admin role yet. The created account carries the
 /// <see cref="MustChangePasswordClaimType"/> claim and must change its password.
@@ -23,7 +24,7 @@ public sealed class MembershipAdminBootstrapper(
 {
     public const string MustChangePasswordClaimType = "vm:must_change_password";
 
-    private static readonly string[] Roles = ["Admin", "Member"];
+    private const string AdminRole = "Admin";
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -60,109 +61,66 @@ public sealed class MembershipAdminBootstrapper(
                 $"The membership database has pending EF Core migrations ({string.Join(", ", pendingMigrations)}). Apply migrations before enabling Admin bootstrap.");
         }
 
-        await SeedDefaultFeesIfEmptyAsync(context, cancellationToken);
-
-        foreach (var role in Roles)
+        if (await ProvisionAdminAsync(context, userManager, roleManager, opts, cancellationToken))
         {
-            if (!await roleManager.RoleExistsAsync(role))
-            {
-                var roleCreated = await roleManager.CreateAsync(new IdentityRole(role));
-                if (!roleCreated.Succeeded)
-                {
-                    logger.LogError("Bootstrap role {Role} could not be created: {Errors}",
-                        role,
-                        string.Join("; ", roleCreated.Errors.Select(e => e.Code)));
-                    return;
-                }
-            }
+            logger.LogInformation("First membership Admin created. Disable bootstrap and remove the initial password from configuration.");
         }
-
-        if ((await userManager.GetUsersInRoleAsync("Admin")).Count > 0)
+        else
         {
             logger.LogInformation("Membership Admin bootstrap skipped because an Admin account already exists.");
-            return;
         }
-
-        var email = opts.Email.Trim();
-        var user = await userManager.FindByEmailAsync(email);
-        if (user is null)
-        {
-            user = new MembershipUser
-            {
-                UserName = email,
-                Email = email,
-                EmailConfirmed = true
-            };
-            var created = await userManager.CreateAsync(user, opts.InitialPassword);
-            if (!created.Succeeded)
-            {
-                logger.LogError("Bootstrap admin could not be created: {Errors}",
-                    string.Join("; ", created.Errors.Select(e => e.Code)));
-                return;
-            }
-        }
-
-        var roleAssigned = await userManager.AddToRoleAsync(user, "Admin");
-        if (!roleAssigned.Succeeded)
-        {
-            logger.LogError("Bootstrap admin {Email} could not be assigned the Admin role: {Errors}",
-                email,
-                string.Join("; ", roleAssigned.Errors.Select(e => e.Code)));
-            return;
-        }
-        if (!await HasMustChangeClaimAsync(userManager, user))
-        {
-            var claimAdded = await userManager.AddClaimAsync(user, new Claim(MustChangePasswordClaimType, "true"));
-            if (!claimAdded.Succeeded)
-            {
-                logger.LogError("Bootstrap admin {Email} could not be flagged for a password change: {Errors}",
-                    email,
-                    string.Join("; ", claimAdded.Errors.Select(e => e.Code)));
-                return;
-            }
-        }
-
-        logger.LogWarning("Bootstrap admin {Email} created. Password change is required at first login.", email);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    internal static async Task SeedDefaultFeesIfEmptyAsync(
+    private static async Task<bool> ProvisionAdminAsync(
         MembershipDbContext context,
+        UserManager<MembershipUser> userManager,
+        RoleManager<IdentityRole> roleManager,
+        MembershipBootstrapOptions options,
         CancellationToken cancellationToken = default)
     {
-        if (await context.MembershipFees.AnyAsync(cancellationToken))
+        // All Identity stores above share this scoped DbContext. Commit only once the
+        // new user has both the password-change claim and the Admin role.
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable, cancellationToken);
+
+        var roleExists = await roleManager.RoleExistsAsync(AdminRole);
+        if (roleExists && (await userManager.GetUsersInRoleAsync(AdminRole)).Count > 0)
         {
-            return;
+            return false;
         }
 
-        context.MembershipFees.AddRange(
-            new MembershipFee
-            {
-                Name = "Erwachsene",
-                Amount = 80.00m,
-                Interval = FeeInterval.Yearly,
-                Category = FeeCategory.Adult,
-                IsDefault = true
-            },
-            new MembershipFee
-            {
-                Name = "Jugend",
-                Amount = 60.00m,
-                Interval = FeeInterval.Yearly,
-                Category = FeeCategory.Youth,
-                IsDefault = true
-            },
-            new MembershipFee
-            {
-                Name = "Familie",
-                Amount = 110.00m,
-                Interval = FeeInterval.Yearly,
-                Category = FeeCategory.Family,
-                IsDefault = true
-            });
+        var email = options.Email.Trim();
+        if (await userManager.FindByEmailAsync(email) is not null ||
+            await userManager.FindByNameAsync(email) is not null)
+        {
+            throw new InvalidOperationException(
+                "Membership Admin bootstrap requires an unused email and username. No existing account was changed.");
+        }
 
-        await context.SaveChangesAsync(cancellationToken);
+        if (!roleExists)
+        {
+            EnsureSuccess(await roleManager.CreateAsync(new IdentityRole(AdminRole)), "create the Admin role");
+        }
+
+        var user = new MembershipUser { UserName = email, Email = email, EmailConfirmed = true };
+        EnsureSuccess(await userManager.CreateAsync(user, options.InitialPassword), "create the first Admin account");
+        EnsureSuccess(await userManager.AddClaimAsync(user, new Claim(MustChangePasswordClaimType, "true")),
+            "require a password change");
+        EnsureSuccess(await userManager.AddToRoleAsync(user, AdminRole), "assign the Admin role");
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    private static void EnsureSuccess(IdentityResult result, string operation)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException($"Membership Admin bootstrap could not {operation}: " +
+                string.Join(", ", result.Errors.Select(error => error.Code)));
+        }
     }
 
     internal static async Task<bool> HasMustChangeClaimAsync(UserManager<MembershipUser> userManager, MembershipUser user)
