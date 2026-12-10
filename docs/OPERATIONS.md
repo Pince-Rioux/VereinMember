@@ -46,17 +46,21 @@ links are not password-reset links.
 ## Reference data
 
 There is no admin CRUD UI for `Department` or `MembershipFee`. Provision them
-through the host's database deployment process. Do not delete fees or
-departments referenced by members; retire them without breaking historical
-records. Self-registration requires at least one fee in each category:
-`Adult`, `Youth`, and `Family`.
+through the host's database deployment process. When Admin bootstrap is
+explicitly enabled, the library inserts initial fees only if the
+`MembershipFee` table is empty: `Erwachsene` (80/year, Adult), `Jugend`
+(60/year, Youth), and `Familie` (110/year, Family). Existing fee rows are never
+changed. Do not delete fees or departments referenced by members; retire them
+without breaking historical records. Self-registration requires at least one
+fee in each category: `Adult`, `Youth`, and `Family`.
 
 ## Migration and deployment checklist
 
 1. Back up the membership database and securely back up the encryption key and
    ASP.NET Core Data Protection keys.
-2. Apply EF Core migrations first in a non-production environment, then follow
-   the host's approved production change process:
+2. Apply EF Core migrations before starting the host with Admin bootstrap
+   enabled. Test first in a non-production environment, then follow the host's
+   approved production change process:
    ```bash
    export MEMBERSHIP_CONNECTION_STRING="<connection-string>"
    dotnet ef database update --project src/VereinMember/VereinMember.csproj

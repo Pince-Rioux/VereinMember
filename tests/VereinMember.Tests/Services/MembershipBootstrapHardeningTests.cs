@@ -31,6 +31,62 @@ public class MembershipBootstrapHardeningTests
     }
 
     [Fact]
+    public async Task BootstrapSeedsDefaultFeesOnlyWhenFeeTableIsEmpty()
+    {
+        var options = new DbContextOptionsBuilder<MembershipDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var context = new MembershipDbContext(options);
+
+        await MembershipAdminBootstrapper.SeedDefaultFeesIfEmptyAsync(context);
+        var fees = await context.MembershipFees.OrderBy(fee => fee.Category).ToListAsync();
+
+        fees.Should().HaveCount(3);
+        fees.Should().ContainSingle(fee => fee.Name == "Erwachsene"
+            && fee.Amount == 80.00m
+            && fee.Interval == FeeInterval.Yearly
+            && fee.Category == FeeCategory.Adult
+            && fee.IsDefault);
+        fees.Should().ContainSingle(fee => fee.Name == "Jugend"
+            && fee.Amount == 60.00m
+            && fee.Interval == FeeInterval.Yearly
+            && fee.Category == FeeCategory.Youth
+            && fee.IsDefault);
+        fees.Should().ContainSingle(fee => fee.Name == "Familie"
+            && fee.Amount == 110.00m
+            && fee.Interval == FeeInterval.Yearly
+            && fee.Category == FeeCategory.Family
+            && fee.IsDefault);
+
+        await MembershipAdminBootstrapper.SeedDefaultFeesIfEmptyAsync(context);
+        (await context.MembershipFees.CountAsync()).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task BootstrapDoesNotChangeExistingFeeRows()
+    {
+        var options = new DbContextOptionsBuilder<MembershipDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var context = new MembershipDbContext(options);
+        context.MembershipFees.Add(new MembershipFee
+        {
+            Name = "Existing adult fee",
+            Amount = 99.00m,
+            Interval = FeeInterval.Yearly,
+            Category = FeeCategory.Adult,
+            IsDefault = true
+        });
+        await context.SaveChangesAsync();
+
+        await MembershipAdminBootstrapper.SeedDefaultFeesIfEmptyAsync(context);
+
+        var fee = await context.MembershipFees.SingleAsync();
+        fee.Name.Should().Be("Existing adult fee");
+        fee.Amount.Should().Be(99.00m);
+    }
+
+    [Fact]
     public void ForcedPasswordFilter_RecognizesMembershipByAreaName()
     {
         var descriptor = new PageActionDescriptor

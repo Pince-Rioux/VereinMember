@@ -11,7 +11,7 @@ using VereinMember.Models;
 namespace VereinMember.Services;
 
 /// <summary>
-/// Creates the membership schema (if enabled) and the first Admin account.
+/// Bootstraps default fee data and the first Admin account in an initialized membership database.
 /// Runs only when <see cref="MembershipBootstrapOptions.Enabled"/> is true and
 /// no user is in the Admin role yet. The created account carries the
 /// <see cref="MustChangePasswordClaimType"/> claim and must change its password.
@@ -28,10 +28,18 @@ public sealed class MembershipAdminBootstrapper(
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var opts = options.Value;
-        if (!opts.Enabled || !VereinMember.Extensions.ServiceCollectionExtensions.Enabled)
+        if (!opts.Enabled)
         {
+            logger.LogInformation("Membership Admin bootstrap is disabled by configuration.");
             return;
         }
+
+        if (!VereinMember.Extensions.ServiceCollectionExtensions.Enabled)
+        {
+            logger.LogInformation("Membership Admin bootstrap skipped because membership is disabled.");
+            return;
+        }
+
         opts.Validate();
 
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -39,8 +47,20 @@ public sealed class MembershipAdminBootstrapper(
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<MembershipUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-        // Applies pending migrations when explicitly enabled by the host configuration.
-        await context.Database.MigrateAsync(cancellationToken);
+        if (!await context.Database.CanConnectAsync(cancellationToken))
+        {
+            throw new InvalidOperationException(
+                "The membership database is unavailable. Create it and apply EF Core migrations before enabling Admin bootstrap.");
+        }
+
+        var pendingMigrations = await context.Database.GetPendingMigrationsAsync(cancellationToken);
+        if (pendingMigrations.Any())
+        {
+            throw new InvalidOperationException(
+                $"The membership database has pending EF Core migrations ({string.Join(", ", pendingMigrations)}). Apply migrations before enabling Admin bootstrap.");
+        }
+
+        await SeedDefaultFeesIfEmptyAsync(context, cancellationToken);
 
         foreach (var role in Roles)
         {
@@ -59,7 +79,8 @@ public sealed class MembershipAdminBootstrapper(
 
         if ((await userManager.GetUsersInRoleAsync("Admin")).Count > 0)
         {
-            return; // already bootstrapped
+            logger.LogInformation("Membership Admin bootstrap skipped because an Admin account already exists.");
+            return;
         }
 
         var email = opts.Email.Trim();
@@ -105,6 +126,44 @@ public sealed class MembershipAdminBootstrapper(
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    internal static async Task SeedDefaultFeesIfEmptyAsync(
+        MembershipDbContext context,
+        CancellationToken cancellationToken = default)
+    {
+        if (await context.MembershipFees.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        context.MembershipFees.AddRange(
+            new MembershipFee
+            {
+                Name = "Erwachsene",
+                Amount = 80.00m,
+                Interval = FeeInterval.Yearly,
+                Category = FeeCategory.Adult,
+                IsDefault = true
+            },
+            new MembershipFee
+            {
+                Name = "Jugend",
+                Amount = 60.00m,
+                Interval = FeeInterval.Yearly,
+                Category = FeeCategory.Youth,
+                IsDefault = true
+            },
+            new MembershipFee
+            {
+                Name = "Familie",
+                Amount = 110.00m,
+                Interval = FeeInterval.Yearly,
+                Category = FeeCategory.Family,
+                IsDefault = true
+            });
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
 
     internal static async Task<bool> HasMustChangeClaimAsync(UserManager<MembershipUser> userManager, MembershipUser user)
     {
