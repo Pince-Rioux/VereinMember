@@ -32,8 +32,25 @@ remain accepted for compatibility; use the generic names for new deployments.
 Membership accounts and roles are stored by the library in its own ASP.NET Core
 Identity tables in the `Membership` schema, independently from the host's
 Identity or CMS accounts. The host configures the authentication cookie and
-must provision membership roles (`Admin`, `Editor`, `Viewer`, `Member`) with
-least privilege.
+must provision role assignments with least privilege. Admin bootstrap creates
+only the `Admin` role if it does not already exist; it does not provision other roles.
+
+### Provision the first Admin
+
+Apply the schema migrations first. During one controlled startup of a single
+host instance, set `Membership__BootstrapAdmin__Enabled=true`, configure an
+unused `Membership__BootstrapAdmin__Email`, and provide a unique initial
+password through the host's secret store (`Membership__BootstrapAdmin__InitialPassword`).
+The password must meet the membership Identity policy. The bootstrap is disabled
+by default and makes no changes if an Admin already exists. If a non-admin account
+already owns the email or username, it fails without elevating that account.
+The new user, password-change requirement, and role assignment are committed
+as one database transaction. After successful provisioning, disable bootstrap
+and remove the initial-password secret from the deployment. On first sign-in the
+new Admin must choose a different password before using the membership pages.
+A session created with the initial password does not carry role claims.
+
+### Invitation recovery
 
 Member creation and mail delivery are separate operations. If an invitation is
 unconfirmed, the member remains registered; do not submit registration again.
@@ -46,22 +63,30 @@ links are not password-reset links.
 ## Reference data
 
 There is no admin CRUD UI for `Department` or `MembershipFee`. Provision them
-through the host's database deployment process. Do not delete fees or
-departments referenced by members; retire them without breaking historical
-records. Self-registration requires at least one fee in each category:
-`Adult`, `Youth`, and `Family`.
+through a separate, host-owned seed step after applying the schema migrations.
+Use the club's approved data; the library does not seed fees or departments.
+Make repeated runs safe before automating a seed. Do not delete fees or departments
+referenced by members; retire them without breaking historical records.
+Self-registration requires at least one fee in each category: `Adult`, `Youth`, and `Family`.
 
 ## Migration and deployment checklist
 
-1. Back up the membership database and securely back up the encryption key and
-   ASP.NET Core Data Protection keys.
-2. Apply EF Core migrations first in a non-production environment, then follow
-   the host's approved production change process:
+1. For an existing database, back up the membership database, its encryption key,
+   and the ASP.NET Core Data Protection keys. Validate the update against an
+   isolated database before applying it through the host's production change process.
+2. Use the same EF Core command for a new dedicated database and for updates.
+   Use a deployment credential authorized to create the database (if needed)
+   and apply schema changes; do not give the runtime credential schema-change
+   rights. The membership app does not apply migrations on startup.
    ```bash
-   export MEMBERSHIP_CONNECTION_STRING="<connection-string>"
+   export MEMBERSHIP_CONNECTION_STRING="<deployment-connection-string>"
    dotnet ef database update --project src/VereinMember/VereinMember.csproj
    ```
-3. Verify `/Membership` pages, static assets under `/_content/VereinMember/`,
+   A new database receives the full migration chain; an existing database
+   receives only pending migrations. Do not mix `EnsureCreated` with migrations.
+3. On first installation, provision club reference data and the first Admin as
+   separate steps. Ordinary upgrades do not enable the Admin bootstrap.
+4. Verify `/Membership` pages, static assets under `/_content/VereinMember/`,
    authentication, and email delivery without exposing activation tokens.
 
 Back up the database, encryption key, and Data Protection key ring together.

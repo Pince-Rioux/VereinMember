@@ -7,10 +7,12 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.Playwright;
 using VereinMember.Data;
 using VereinMember.Extensions;
 using VereinMember.Models;
+using VereinMember.Services;
 
 namespace VereinMember.E2ETests;
 
@@ -82,6 +84,7 @@ public sealed class MembershipTestHost : IAsyncLifetime
         _app.UseAuthentication();
         _app.UseAuthorization();
         _app.MapRazorPages();
+        _app.MapGet("/HostAdmin", () => "Admin endpoint").RequireAuthorization(AuthorizationPolicies.AdminOnly);
         await _app.StartAsync();
 
         var addresses = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()
@@ -107,6 +110,14 @@ public sealed class MembershipTestHost : IAsyncLifetime
 
         _playwright = await Playwright.CreateAsync();
         _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+    }
+
+    public Task ProvisionAdminAsync(string email, string password)
+    {
+        var services = _app!.Services;
+        return new MembershipAdminBootstrapper(services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new MembershipBootstrapOptions { Enabled = true, Email = email, InitialPassword = password }),
+            services.GetRequiredService<ILogger<MembershipAdminBootstrapper>>()).StartAsync(default);
     }
 
     public async Task<IPage> NewPageAsync()

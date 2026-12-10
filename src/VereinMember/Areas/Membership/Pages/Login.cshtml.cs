@@ -74,6 +74,11 @@ public class LoginModel(
 
         logger.LogInformation("Member login successful for {Email}", email);
 
+        if (await MembershipAdminBootstrapper.HasMustChangeClaimAsync(userManager, user))
+        {
+            return RedirectToPage("/ChangePassword", new { area = "Membership" });
+        }
+
         if (!string.IsNullOrEmpty(effectiveReturnUrl) && Url.IsLocalUrl(effectiveReturnUrl))
         {
             return LocalRedirect(effectiveReturnUrl);

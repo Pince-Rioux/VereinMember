@@ -88,6 +88,7 @@ public static class ServiceCollectionExtensions
             })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<MembershipDbContext>()
+            .AddClaimsPrincipalFactory<MembershipClaimsPrincipalFactory>()
             .AddSignInManager()
             .AddDefaultTokenProviders();
 
@@ -129,6 +130,13 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddMembershipAuthorization();
+
+        // Opt-in bootstrap of the first Admin; configure credentials explicitly, especially in production.
+        services.Configure<MembershipBootstrapOptions>(configuration.GetSection(MembershipBootstrapOptions.SectionName));
+        services.AddHostedService<MembershipAdminBootstrapper>();
+
+        // Forces password change for accounts flagged at bootstrap (applies to all membership pages).
+        services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add<MustChangePasswordFilter>());
 
         return services;
     }
