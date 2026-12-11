@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using VereinMember.Areas.Membership.Models;
 using VereinMember.Extensions;
 using VereinMember.Models;
 using VereinMember.Services;
