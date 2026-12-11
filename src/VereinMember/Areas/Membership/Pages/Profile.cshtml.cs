@@ -1,7 +1,11 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using VereinMember.Areas.Membership.Models;
 using VereinMember.Extensions;
 using VereinMember.Models;
 using VereinMember.Services;
+using VereinMember.Areas.Membership.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -11,11 +15,20 @@ namespace VereinMember.Areas.Membership.Pages;
 [Authorize]
 [RequireMembershipEnabled]
 [ValidateAntiForgeryToken]
-public class ProfileModel(IMemberService memberService, IFamilyGroupService familyGroupService) : PageModel
+public class ProfileModel(
+    IMemberService memberService,
+    IFamilyGroupService familyGroupService,
+    IInvitationService? invitationService = null,
+    IMemberAccountService? accountService = null,
+    IConfiguration? configuration = null,
+    ILogger<ProfileModel>? logger = null) : PageModel
 {
     public Member? Member { get; set; }
 
     public IReadOnlyList<FamilyMemberSummary> FamilyMembers { get; private set; } = [];
+
+    [BindProperty]
+    public FamilyMemberInput NewFamilyMember { get; set; } = new();
 
     public string? FamilyDisplayName => Member?.FamilyGroup is { } group
         ? (string.IsNullOrWhiteSpace(group.Name) ? $"Familie #{group.Id}" : group.Name)
@@ -118,6 +131,108 @@ public class ProfileModel(IMemberService memberService, IFamilyGroupService fami
             ModelState.AddModelError(string.Empty, ex.Message);
             Member = currentMember;
             await LoadFamilyMembersAsync(currentMember);
+            return Page();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+    }
+
+    public async Task<IActionResult> OnPostAddFamilyMemberAsync()
+    {
+        var email = User.Identity?.Name;
+        if (string.IsNullOrEmpty(email))
+        {
+            return Challenge();
+        }
+
+        var currentMember = await memberService.GetByEmailAsync(email);
+        if (currentMember == null)
+        {
+            return NotFound();
+        }
+
+        Member = currentMember;
+        await LoadFamilyMembersAsync(currentMember);
+
+        if (currentMember.FamilyGroupId is not int familyGroupId)
+        {
+            return Forbid();
+        }
+
+        if (currentMember.MembershipFee?.Category != FeeCategory.Family)
+        {
+            ModelState.AddModelError(string.Empty, "Nur Mitglieder einer Familien-Beitragsgruppe können Familienmitglieder hinzufügen.");
+            return Page();
+        }
+
+        if (NewFamilyMember.IsEmpty)
+        {
+            ModelState.AddModelError(string.Empty, "Bitte geben Sie die Daten des neuen Familienmitglieds ein.");
+            return Page();
+        }
+
+        var member = new Member
+        {
+            FirstName = NewFamilyMember.FirstName?.Trim() ?? string.Empty,
+            LastName = NewFamilyMember.LastName?.Trim() ?? string.Empty,
+            Email = NewFamilyMember.Email?.Trim() ?? string.Empty,
+            MembershipFeeId = currentMember.MembershipFeeId,
+            Street = currentMember.Street,
+            ZipCode = currentMember.ZipCode,
+            City = currentMember.City,
+            Country = currentMember.Country,
+            FamilyGroupId = familyGroupId
+        };
+
+        if (string.IsNullOrWhiteSpace(member.FirstName))
+            ModelState.AddModelError("NewFamilyMember.FirstName", "Vorname ist erforderlich.");
+        if (string.IsNullOrWhiteSpace(member.LastName))
+            ModelState.AddModelError("NewFamilyMember.LastName", "Nachname ist erforderlich.");
+        if (string.IsNullOrWhiteSpace(member.Email))
+            ModelState.AddModelError("NewFamilyMember.Email", "E-Mail ist erforderlich.");
+
+        if (!BirthDateHelper.TryComposeBirthDate(
+                member,
+                NewFamilyMember.BirthDay,
+                NewFamilyMember.BirthMonth,
+                NewFamilyMember.BirthYear,
+                ModelState.AddModelError,
+                "NewFamilyMember.BirthDate"))
+        {
+            return Page();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return Page();
+        }
+
+        try
+        {
+            var created = await memberService.AddFamilyMemberAsync(familyGroupId, member, email);
+            if (invitationService != null && accountService != null)
+            {
+                var invitationSubmitted = await MembershipFormHelper.SendInvitationAsync(
+                    invitationService,
+                    accountService,
+                    Url,
+                    configuration,
+                    created,
+                    logger);
+                if (!invitationSubmitted)
+                {
+                    TempData["InvitationUnconfirmed"] = true;
+                }
+            }
+
+            TempData["Success"] = "Familienmitglied wurde hinzugefügt und erhält eine Einladungs-E-Mail.";
+            return RedirectToPage();
+        }
+        catch (InvalidOperationException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
             return Page();
         }
         catch (KeyNotFoundException)

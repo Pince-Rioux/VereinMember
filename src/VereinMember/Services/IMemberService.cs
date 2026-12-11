@@ -24,6 +24,11 @@ public interface IMemberService
     /// </summary>
     Task<List<Member>> CreateFamilyAsync(Member mainMember, List<Member> familyMembers, string createdBy);
 
+    /// <summary>
+    /// Creates an active family-category member and assigns it to an existing family group.
+    /// </summary>
+    Task<Member> AddFamilyMemberAsync(int familyGroupId, Member member, string createdBy);
+
     Task<Member> UpdateAsync(Member member, string performedBy = "system");
 
     /// <summary>

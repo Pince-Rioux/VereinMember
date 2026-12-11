@@ -210,6 +210,63 @@ public sealed class YouthAndFamilyFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task AddFamilyMemberAsync_AssignsExistingGroupAndRejectsDuplicateEmail()
+    {
+        using var scope = _provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
+        var (_, familyFee) = await SeedFeesAsync(context);
+
+        var group = new FamilyGroup { Name = "Familie Test", CreatedAt = DateTime.UtcNow };
+        context.FamilyGroups.Add(group);
+        await context.SaveChangesAsync();
+
+        var existing = new Member
+        {
+            FirstName = "Max",
+            LastName = "Test",
+            Email = "max.test@example.com",
+            BirthDate = new DateTime(1985, 1, 1),
+            JoinedAt = DateTime.UtcNow,
+            Status = MemberStatus.Active,
+            MembershipFeeId = familyFee.Id,
+            FamilyGroupId = group.Id,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+            CreatedBy = "admin"
+        };
+        context.Members.Add(existing);
+        await context.SaveChangesAsync();
+
+        var added = new Member
+        {
+            FirstName = "Erika",
+            LastName = "Test",
+            Email = "erika.test@example.com",
+            BirthDate = new DateTime(1988, 3, 4),
+            MembershipFeeId = familyFee.Id
+        };
+
+        var created = await memberService.AddFamilyMemberAsync(group.Id, added, existing.Email);
+        created.Id.Should().BeGreaterThan(0);
+        created.FamilyGroupId.Should().Be(group.Id);
+        created.Status.Should().Be(MemberStatus.Active);
+
+        var duplicate = new Member
+        {
+            FirstName = "Duplicate",
+            LastName = "Test",
+            Email = " ERIKA.TEST@EXAMPLE.COM ",
+            BirthDate = new DateTime(2010, 1, 1),
+            MembershipFeeId = familyFee.Id
+        };
+
+        var act = () => memberService.AddFamilyMemberAsync(group.Id, duplicate, existing.Email);
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*already registered*");
+    }
+
+    [Fact]
     public async Task RegisterPage_FamilyInvalidSubMemberBirthDate_DoesNotThrow500_AndDissolveAllowsDeparture()
     {
         using var scope = _provider.CreateScope();
