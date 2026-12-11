@@ -182,6 +182,56 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         return allMembers;
     }
 
+    public async Task<Member> AddFamilyMemberAsync(int familyGroupId, Member member, string createdBy)
+    {
+        var group = await context.FamilyGroups
+            .AsNoTracking()
+            .FirstOrDefaultAsync(g => g.Id == familyGroupId)
+            ?? throw new KeyNotFoundException("Family group not found.");
+
+        var fee = await context.MembershipFees
+            .AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == member.MembershipFeeId)
+            ?? throw new InvalidOperationException("Selected membership fee not found.");
+        if (fee.Category != FeeCategory.Family)
+            throw new InvalidOperationException("Only family-category members can be added to a family.");
+
+        var email = member.Email?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(email))
+            throw new InvalidOperationException("Email address is required.");
+
+        var existingEmails = await context.Members
+            .AsNoTracking()
+            .Select(m => m.Email)
+            .ToListAsync();
+        if (existingEmails.Any(existing => string.Equals(existing?.Trim(), email, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("This email address is already registered.");
+
+        if (member.BirthDate == DateTime.MinValue || member.BirthDate > DateTime.UtcNow)
+            throw new InvalidOperationException("Invalid birth date.");
+
+        var now = DateTime.UtcNow;
+        member.Email = email;
+        member.FamilyGroupId = group.Id;
+        member.Status = MemberStatus.Active;
+        member.JoinedAt = now;
+        member.CreatedAt = now;
+        member.UpdatedAt = now;
+        member.CreatedBy = createdBy;
+        member.GuardianMemberId = null;
+        MemberCategoryRules.ClearNonMemberGuardian(member);
+
+        context.Members.Add(member);
+        await context.SaveChangesAsync();
+
+        await auditService.LogAsync(
+            nameof(Member), member.Id, "Created",
+            null, member.ToAuditJson(),
+            nameof(Member), createdBy);
+
+        return member;
+    }
+
     public async Task<Member> UpdateAsync(Member member, string performedBy = "system")
     {
         var existing = await context.Members
