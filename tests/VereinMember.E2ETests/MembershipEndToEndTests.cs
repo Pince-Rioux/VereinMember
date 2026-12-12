@@ -36,6 +36,74 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
     }
 
     [Fact]
+    public async Task PasswordReset_SendsSingleUseLinkAndResetsExistingAccount()
+    {
+        var email = $"reset-{Guid.NewGuid():N}@example.test";
+        const string oldPassword = "OldPassword123";
+        const string newPassword = "NewPassword456";
+        await host.CreateMemberAccountAsync(email, oldPassword);
+
+        await using var page = await host.NewPageAsync();
+        await page.GotoAsync("/Membership/Login");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Passwort vergessen?" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/ForgotPassword");
+        await page.Locator("#Input_Email").FillAsync(email);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Link anfordern" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Status))
+            .ToContainTextAsync("Wenn für diese E-Mail-Adresse ein Konto besteht");
+
+        var resetLink = await host.WaitForPasswordResetLinkAsync(email);
+        var response = await page.GotoAsync(resetLink);
+        Assert.NotNull(response);
+        Assert.Equal("no-store", response.Headers["cache-control"]);
+        Assert.Equal("no-referrer", response.Headers["referrer-policy"]);
+
+        await page.Locator("#Input_Password").FillAsync(newPassword);
+        await page.Locator("#Input_ConfirmPassword").FillAsync("MismatchPassword123");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Passwort speichern" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert))
+            .ToContainTextAsync("Die Passwörter stimmen nicht überein");
+
+        await page.Locator("#Input_Password").FillAsync(newPassword);
+        await page.Locator("#Input_ConfirmPassword").FillAsync(newPassword);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Passwort speichern" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Login");
+        await Assertions.Expect(page.GetByRole(AriaRole.Status))
+            .ToContainTextAsync("Ihr Passwort wurde zurückgesetzt");
+
+        await page.Locator("#Input_Email").FillAsync(email);
+        await page.Locator("#Input_Password").FillAsync(newPassword);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile");
+
+        await page.GotoAsync(resetLink);
+        await page.Locator("#Input_Password").FillAsync("AnotherPassword789");
+        await page.Locator("#Input_ConfirmPassword").FillAsync("AnotherPassword789");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Passwort speichern" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Alert))
+            .ToContainTextAsync("ungültig oder abgelaufen");
+    }
+
+    [Fact]
+    public async Task PasswordResetRequest_DoesNotDiscloseUnknownAccounts()
+    {
+        var emailsBefore = Directory.Exists(host.MailDirectory)
+            ? Directory.GetFiles(host.MailDirectory, "*.eml").Length
+            : 0;
+        await using var page = await host.NewPageAsync();
+        await page.GotoAsync("/Membership/ForgotPassword");
+        await page.Locator("#Input_Email").FillAsync($"unknown-{Guid.NewGuid():N}@example.test");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Link anfordern" }).ClickAsync();
+
+        await Assertions.Expect(page.GetByRole(AriaRole.Status))
+            .ToContainTextAsync("Wenn für diese E-Mail-Adresse ein Konto besteht");
+        var emailsAfter = Directory.Exists(host.MailDirectory)
+            ? Directory.GetFiles(host.MailDirectory, "*.eml").Length
+            : 0;
+        Assert.Equal(emailsBefore, emailsAfter);
+    }
+
+    [Fact]
     public async Task FirstAdminMustChangePasswordBeforeUsingMembership()
     {
         const string email = "browser-admin@example.test";

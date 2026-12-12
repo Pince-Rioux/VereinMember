@@ -25,4 +25,9 @@ public interface IMemberAccountService
     /// <param name="memberName">Display name for the salutation.</param>
     /// <param name="inviteUrl">Full URL to the activation page with token.</param>
     Task SendInvitationEmailAsync(string email, string memberName, string inviteUrl);
+
+    /// <summary>
+    /// Sends a password-reset link to an existing membership account.
+    /// </summary>
+    Task SendPasswordResetEmailAsync(string email, string resetUrl);
 }
