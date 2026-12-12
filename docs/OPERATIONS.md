@@ -60,6 +60,22 @@ pending links. A lost SMTP response can produce duplicate messages; only the
 latest link is valid. There is no automatic retry or durable outbox. Activation
 links are not password-reset links.
 
+## Self-service password reset
+
+Members and Admins can request a password-reset link from the membership login
+page. The response is the same whether an eligible account exists or the email
+could not be delivered; do not use the request endpoint to confirm account
+registration. Reset tokens use ASP.NET Core Identity's Data Protection token
+provider (one-day lifetime by default) and are single-use after a successful
+password change. Reset links are sent only to existing accounts that already
+have a password; unactivated accounts must use their registration invitation.
+
+Keep the Data Protection key ring persistent and shared by every host instance.
+Losing or isolating these keys invalidates outstanding reset tokens. Configure
+`Membership:PublicBaseUrl` to the canonical HTTPS origin so reset links are not
+built from an untrusted request Host header. Treat reset-link emails and URLs as
+credentials: do not log, forward, or expose them.
+
 ## Reference data
 
 There is no admin CRUD UI for `Department` or `MembershipFee`. Provision them

@@ -101,4 +101,22 @@ public class DefaultMemberAccountService : IMemberAccountService
             "Invitation email sent to {Email} (activation link omitted from logs)",
             email);
     }
+
+    public async Task SendPasswordResetEmailAsync(string email, string resetUrl)
+    {
+        const string subject = "Passwort zurücksetzen – VC Neusäß";
+        var body = "Guten Tag,\n\n" +
+                   "Sie haben das Zurücksetzen Ihres Passworts für den Mitgliederbereich angefordert.\n" +
+                   "Verwenden Sie den folgenden Link, um ein neues Passwort festzulegen:\n\n" +
+                   $"{resetUrl}\n\n" +
+                   "Falls Sie diese Anfrage nicht gestellt haben, können Sie diese E-Mail ignorieren. " +
+                   "Ihr Passwort bleibt unverändert.\n\n" +
+                   "Sportliche Grüße,\nIhr VC Neusäß";
+
+        await _emailSender.SendAsync(email, subject, body);
+
+        _logger.LogInformation(
+            "Password reset email sent to {Email} (reset link omitted from logs)",
+            email);
+    }
 }

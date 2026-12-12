@@ -333,6 +333,22 @@ public sealed class AuditPurgeAndAccountHardeningTests : IDisposable
     }
 
     [Fact]
+    public async Task SendPasswordResetEmail_DoesNotLogResetUrlOrToken()
+    {
+        using var scope = _provider.CreateScope();
+        var accountService = scope.ServiceProvider.GetRequiredService<IMemberAccountService>();
+
+        const string secretToken = "password-reset-secret-token";
+        var resetUrl = $"https://club.example.org/Membership/ResetPassword?email=member%40example.org&token={secretToken}";
+
+        await accountService.SendPasswordResetEmailAsync("member@example.org", resetUrl);
+
+        _logMessages.Should().NotBeEmpty();
+        _logMessages.Should().NotContain(m => m.Contains(secretToken, StringComparison.Ordinal));
+        _logMessages.Should().NotContain(m => m.Contains("ResetPassword?email=", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task SetPasswordAsync_RejectedNewPassword_PreservesExistingValidPassword()
     {
         using var scope = _provider.CreateScope();

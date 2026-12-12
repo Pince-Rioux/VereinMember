@@ -160,6 +160,64 @@ public sealed class MembershipTestHost : IAsyncLifetime
         throw new TimeoutException($"No invitation email for {recipient} arrived in the isolated mail directory.");
     }
 
+    public async Task<string> WaitForPasswordResetLinkAsync(string recipient)
+    {
+        var timeout = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < timeout)
+        {
+            if (Directory.Exists(MailDirectory))
+            {
+                foreach (var file in Directory.EnumerateFiles(MailDirectory, "*.eml"))
+                {
+                    var message = await MimeKit.MimeMessage.LoadAsync(file);
+                    if (!message.To.Mailboxes.Any(mailbox =>
+                            mailbox.Address.Equals(recipient, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    var body = message.TextBody ?? string.Empty;
+                    var start = body.IndexOf(BaseUrl + "/Membership/ResetPassword?", StringComparison.Ordinal);
+                    if (start < 0)
+                        continue;
+
+                    var end = body.IndexOfAny(['\r', '\n', ' ', '\t'], start);
+                    return body[start..(end < 0 ? body.Length : end)];
+                }
+            }
+
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException($"No password reset email for {recipient} arrived in the isolated mail directory.");
+    }
+
+    public async Task CreateMemberAccountAsync(string email, string password)
+    {
+        await using var scope = _app!.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var now = DateTime.UtcNow;
+        var member = new Member
+        {
+            FirstName = "Test",
+            LastName = "Mitglied",
+            Email = email,
+            BirthDate = new DateTime(1990, 1, 1),
+            JoinedAt = now,
+            Status = MemberStatus.Active,
+            MembershipFeeId = AdultFeeId,
+            CreatedAt = now,
+            UpdatedAt = now,
+            CreatedBy = "e2e-test"
+        };
+        db.Members.Add(member);
+        await db.SaveChangesAsync();
+
+        var accountService = scope.ServiceProvider.GetRequiredService<IMemberAccountService>();
+        if (!await accountService.SetPasswordAsync(email, password))
+        {
+            throw new InvalidOperationException("The E2E membership account could not be created.");
+        }
+    }
+
     public async Task DisposeAsync()
     {
         if (_browser is not null)

@@ -358,6 +358,9 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         ActivationUrlBuilder.Build(urlHelper.Object, "tok+1/2", httpsConfig)
             .Should().Be("https://www.volleyballclub.de/Membership/Activate?token=tok%2B1%2F2");
 
+        ActivationUrlBuilder.BuildPasswordReset("test+1@example.org", "tok+1/2", hostAgnosticConfig)
+            .Should().Be("https://members.example.org/Membership/ResetPassword?email=test%2B1%40example.org&token=tok%2B1%2F2");
+
         var insecureConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -367,6 +370,10 @@ public sealed class ProfileAndMailConfigTests : IDisposable
 
         var act = () => ActivationUrlBuilder.Build(urlHelper.Object, "tok", insecureConfig);
         act.Should().Throw<InvalidOperationException>()
+            .WithMessage("*PublicBaseUrl*");
+
+        var resetAct = () => ActivationUrlBuilder.BuildPasswordReset("member@example.org", "tok", insecureConfig);
+        resetAct.Should().Throw<InvalidOperationException>()
             .WithMessage("*PublicBaseUrl*");
     }
 
