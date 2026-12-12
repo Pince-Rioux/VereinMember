@@ -50,14 +50,16 @@ public class ResetPasswordModel(
             return Page();
         }
 
-        var user = await userManager.FindByEmailAsync(Email.Trim());
+        var email = Email!;
+        var token = Token!;
+        var user = await userManager.FindByEmailAsync(email.Trim());
         if (user is null || !await userManager.HasPasswordAsync(user))
         {
             IsInvalidLink = true;
             return Page();
         }
 
-        var accountEmail = user.Email ?? Email!.Trim();
+        var accountEmail = user.Email ?? email.Trim();
         var member = await memberService.GetByEmailAsync(accountEmail);
         if (member is not null &&
             (member.Status == MemberStatus.Former ||
@@ -67,7 +69,7 @@ public class ResetPasswordModel(
             return Page();
         }
 
-        var result = await userManager.ResetPasswordAsync(user, Token, Input.Password!);
+        var result = await userManager.ResetPasswordAsync(user, token, Input.Password!);
         if (!result.Succeeded)
         {
             if (result.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.InvalidToken)))

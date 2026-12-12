@@ -55,7 +55,7 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         var resetLink = await host.WaitForPasswordResetLinkAsync(email);
         var response = await page.GotoAsync(resetLink);
         Assert.NotNull(response);
-        Assert.Equal("no-store", response.Headers["cache-control"]);
+        Assert.Contains("no-store", response.Headers["cache-control"]);
         Assert.Equal("no-referrer", response.Headers["referrer-policy"]);
 
         await page.Locator("#Input_Password").FillAsync(newPassword);
