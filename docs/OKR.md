@@ -43,7 +43,6 @@
 | KR 3.1 | Membership is a standalone Razor Class Library | Can be built and tested without ClubSite host project | ✅ Done |
 | KR 3.2 | All business logic behind service interfaces | Every controller/page depends on interface, not concrete | ✅ Done |
 | KR 3.3 | Own DbContext in own DB schema | Zero table name collisions with Piranha | ✅ Done |
-| KR 3.4 | REST API layer exists alongside Razor Pages | API controllers return structured JSON, not HTML redirects | ❌ Phase 2 |
 
 ## Objective 4: Maintainable, tested codebase
 
