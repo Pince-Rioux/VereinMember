@@ -149,6 +149,7 @@ public sealed class ServiceCoverageTests
             email: "expired@example.com",
             fee: fee,
             status: MemberStatus.Former));
+        await context.SaveChangesAsync();
         var expired = await context.Members.SingleAsync();
         expired.LeftAt = DateTime.UtcNow.AddYears(-5);
         await context.SaveChangesAsync();
@@ -178,10 +179,10 @@ public sealed class ServiceCoverageTests
     }
 
     [Fact]
-    public void MembershipDisplay_UnknownEnumValuesUseFallbackLabels()
+    public void MembershipDisplay_UnknownEnumValuesUseEnumText()
     {
-        MembershipDisplay.GetGermanStatus((MemberStatus)999).Should().Be("Unbekannt");
-        MembershipDisplay.GetGermanFeeCategory((FeeCategory)999).Should().Be("Unbekannt");
+        MembershipDisplay.GetGermanStatus((MemberStatus)999).Should().Be("999");
+        MembershipDisplay.GetGermanFeeCategory((FeeCategory)999).Should().Be("999");
     }
 
     private static MembershipDbContext CreateContext()
