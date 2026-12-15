@@ -94,12 +94,21 @@ Self-registration requires at least one fee in each category: `Adult`, `Youth`, 
    Use a deployment credential authorized to create the database (if needed)
    and apply schema changes; do not give the runtime credential schema-change
    rights. The membership app does not apply migrations on startup.
+   The projects target .NET 8 and use EF Core 9. Use a `dotnet-ef` 9.x tool
+   compatible with the project's EF Core packages, and ensure the .NET 8 runtime
+   is installed wherever the tool runs. A successful build does not prove that
+   the EF tool can start. Preflight `dotnet ef --version` and the installed
+   runtimes before stopping a host or beginning a database reset.
    ```bash
    export MEMBERSHIP_CONNECTION_STRING="<deployment-connection-string>"
    dotnet ef database update --project src/VereinMember/VereinMember.csproj
    ```
    A new database receives the full migration chain; an existing database
    receives only pending migrations. Do not mix `EnsureCreated` with migrations.
+   For a deliberately reset disposable database, confirm the tool reports a
+   successful drop and migration before restarting the host; then verify the
+   expected database and member count (`Membership.Member` is not seeded by the
+   library).
 3. On first installation, provision club reference data and the first Admin as
    separate steps. Ordinary upgrades do not enable the Admin bootstrap.
 4. Verify `/Membership` pages, static assets under `/_content/VereinMember/`,
