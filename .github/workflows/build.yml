@@ -39,7 +39,7 @@ jobs:
         run: pwsh tests/VereinMember.E2ETests/bin/Release/net8.0/playwright.ps1 install --with-deps chromium
 
       - name: Test
-        run: dotnet test VereinMember.slnx --no-build --configuration Release --verbosity minimal
+        run: dotnet test VereinMember.slnx --no-build --configuration Release --collect:"XPlat Code Coverage" --settings coverlet.runsettings --verbosity minimal
 
       - name: Pack
         run: dotnet pack src/VereinMember/VereinMember.csproj --no-build --configuration Release -o .nupkg-test
