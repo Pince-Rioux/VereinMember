@@ -127,13 +127,13 @@ public sealed class ServiceCoverageTests
             scopeFactory,
             logger,
             Options.Create(new PurgeOptions { Enabled = false }));
-        (await disabled.PurgeExpiredRecordsAsync()).Should().Be(0);
+        (await disabled.PurgeExpiredRecordsAsync(CancellationToken.None)).Should().Be(0);
 
         var enabled = new PurgeService(
             scopeFactory,
             logger,
             Options.Create(new PurgeOptions { Enabled = true, RetentionYears = 3 }));
-        (await enabled.PurgeExpiredRecordsAsync()).Should().Be(0);
+        (await enabled.PurgeExpiredRecordsAsync(CancellationToken.None)).Should().Be(0);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class ServiceCoverageTests
             scopeFactory,
             logger,
             Options.Create(new PurgeOptions { Enabled = true, RetentionYears = 0 }));
-        await FluentActions.Invoking(() => invalid.PurgeExpiredRecordsAsync())
+        await FluentActions.Invoking(() => invalid.PurgeExpiredRecordsAsync(CancellationToken.None))
             .Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*at least 1*");
 
@@ -173,7 +173,7 @@ public sealed class ServiceCoverageTests
                 RetentionYears = 3
             }));
 
-        (await dryRun.PurgeExpiredRecordsAsync()).Should().Be(1);
+        (await dryRun.PurgeExpiredRecordsAsync(CancellationToken.None)).Should().Be(1);
         (await context.Members.AsNoTracking().SingleAsync()).Email.Should().Be("expired@example.com");
     }
 
