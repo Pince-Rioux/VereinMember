@@ -41,5 +41,8 @@ jobs:
       - name: Test
         run: dotnet test VereinMember.slnx --no-build --configuration Release --verbosity minimal
 
+      - name: Verify service coverage
+        run: dotnet test tests/VereinMember.Tests/VereinMember.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage" --settings coverlet.runsettings --verbosity minimal
+
       - name: Pack
         run: dotnet pack src/VereinMember/VereinMember.csproj --no-build --configuration Release -o .nupkg-test
