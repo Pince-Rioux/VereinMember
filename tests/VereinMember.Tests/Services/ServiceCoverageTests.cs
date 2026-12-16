@@ -195,10 +195,11 @@ public sealed class ServiceCoverageTests
 
     private static ServiceProvider CreatePurgeProvider()
     {
+        var databaseName = $"PurgeCoverage_{Guid.NewGuid()}";
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<MembershipDbContext>(o =>
-            o.UseInMemoryDatabase($"PurgeCoverage_{Guid.NewGuid()}"));
+            o.UseInMemoryDatabase(databaseName));
         services.AddScoped<IAuditService, AuditService>();
         return services.BuildServiceProvider();
     }
