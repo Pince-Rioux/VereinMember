@@ -51,5 +51,8 @@ jobs:
           VEREINMEMBER_SQLSERVER_TEST_CONNECTION_STRING: "Server=127.0.0.1,1433;Database=master;User Id=sa;Password=VereinMember_CI!${{ github.run_id }}Aa;Encrypt=False;TrustServerCertificate=True"
         run: dotnet test VereinMember.slnx --no-build --configuration Release --verbosity minimal
 
+      - name: Verify service coverage
+        run: dotnet test tests/VereinMember.Tests/VereinMember.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage" --settings coverlet.runsettings --verbosity minimal
+
       - name: Pack
         run: dotnet pack src/VereinMember/VereinMember.csproj --no-build --configuration Release -o .nupkg-test
