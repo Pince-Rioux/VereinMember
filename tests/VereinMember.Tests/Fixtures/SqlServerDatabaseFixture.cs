@@ -28,17 +28,17 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         builder.ConnectTimeout = 5;
         var adminConnectionString = builder.ConnectionString;
         _adminConnectionString = adminConnectionString;
-        _databaseName = $"VereinMemberIntegration_{Guid.NewGuid():N}";
+        var databaseName = $"VereinMemberIntegration_{Guid.NewGuid():N}";
+        _databaseName = databaseName;
 
         await WaitForServerAsync(adminConnectionString);
 
         var migrationsApplied = false;
         try
         {
-            await using var adminContext = CreateContext(adminConnectionString);
-            await adminContext.Database.ExecuteSqlRawAsync($"CREATE DATABASE [{_databaseName}]");
+            await CreateDatabaseAsync(adminConnectionString, databaseName);
 
-            builder.InitialCatalog = _databaseName;
+            builder.InitialCatalog = databaseName;
             var databaseConnectionString = builder.ConnectionString;
             _databaseConnectionString = databaseConnectionString;
 
@@ -76,6 +76,22 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         new(new DbContextOptionsBuilder<MembershipDbContext>()
             .UseSqlServer(connectionString)
             .Options);
+
+    private static async Task CreateDatabaseAsync(string adminConnectionString, string databaseName)
+    {
+        await using var context = CreateContext(adminConnectionString);
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = $"CREATE DATABASE {new SqlCommandBuilder().QuoteIdentifier(databaseName)}";
+            await command.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
 
     private static void EnsureLoopbackServer(string dataSource)
     {
@@ -142,10 +158,25 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         }
 
         await using var adminContext = CreateContext(adminConnectionString);
-        await adminContext.Database.ExecuteSqlRawAsync(
-            $"IF DB_ID(N'{databaseName}') IS NOT NULL " +
-            $"BEGIN ALTER DATABASE [{databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
-            $"DROP DATABASE [{databaseName}]; END");
+        await adminContext.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = adminContext.Database.GetDbConnection().CreateCommand();
+            var quotedDatabaseName = new SqlCommandBuilder().QuoteIdentifier(databaseName);
+            command.CommandText =
+                $"IF DB_ID(@databaseName) IS NOT NULL " +
+                $"BEGIN ALTER DATABASE {quotedDatabaseName} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
+                $"DROP DATABASE {quotedDatabaseName}; END";
+            var databaseNameParameter = command.CreateParameter();
+            databaseNameParameter.ParameterName = "@databaseName";
+            databaseNameParameter.Value = databaseName;
+            command.Parameters.Add(databaseNameParameter);
+            await command.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            await adminContext.Database.CloseConnectionAsync();
+        }
     }
 }
 
