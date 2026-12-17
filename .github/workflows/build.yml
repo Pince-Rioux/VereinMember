@@ -13,6 +13,14 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "VereinMember_CI!${{ github.run_id }}Aa"
+        ports:
+          - 1433:1433
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -39,6 +47,8 @@ jobs:
         run: pwsh tests/VereinMember.E2ETests/bin/Release/net8.0/playwright.ps1 install --with-deps chromium
 
       - name: Test
+        env:
+          VEREINMEMBER_SQLSERVER_TEST_CONNECTION_STRING: "Server=127.0.0.1,1433;Database=master;User Id=sa;Password=VereinMember_CI!${{ github.run_id }}Aa;Encrypt=False;TrustServerCertificate=True"
         run: dotnet test VereinMember.slnx --no-build --configuration Release --verbosity minimal
 
       - name: Verify service coverage

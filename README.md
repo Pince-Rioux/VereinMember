@@ -51,6 +51,13 @@ pwsh tests/VereinMember.E2ETests/bin/Release/net8.0/playwright.ps1 install chrom
 dotnet test VereinMember.slnx --no-build --configuration Release --verbosity minimal
 ```
 
+The unit test project includes SQL Server integration tests for migrations and
+encrypted member persistence. CI runs them against an ephemeral SQL Server
+service. To run them locally, set
+`VEREINMEMBER_SQLSERVER_TEST_CONNECTION_STRING` to a loopback SQL Server
+connection with permission to create databases. The tests create and drop a
+uniquely named temporary database; they are skipped when the variable is unset.
+
 ## Hosting
 
 Add a project or package reference, configure an authentication cookie for the
