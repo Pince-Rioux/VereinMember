@@ -49,7 +49,7 @@
 | Key Result | Measure | Target | Status |
 |---|---|---|---|
 | KR 4.1 | Unit test coverage for all service methods | ≥ 80% line coverage on Services/ | 🟡 Service tests and CI coverage enforcement are in progress; confirm the 80% threshold with a passing CI run. |
-| KR 4.2 | SQL Server integration tests | Migrations and encrypted member persistence run against SQL Server | 🟡 Tests added; CI validation pending. |
+| KR 4.2 | SQL Server integration tests | Migrations and encrypted member persistence run against SQL Server | ✅ Migration and encrypted member persistence tests pass against SQL Server in CI. |
 | KR 4.3 | Razor Pages integration coverage | Critical membership workflows exercised through the E2E host | 🟡 Browser E2E coverage exists for core workflows; comprehensive handler coverage is not measured. |
 | KR 4.4 | CI pipeline build + test passes | GitHub Actions build and test workflow succeeds | ✅ Latest merged change passed GitHub Actions on 2026-12-15. |
 
