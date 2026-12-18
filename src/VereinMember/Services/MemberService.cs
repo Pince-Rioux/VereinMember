@@ -311,6 +311,11 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         var oldValues = existing.ToAuditJson();
 
         // Only allow editing these fields
+        if (existing.BankBic != updated.BankBic)
+            throw new InvalidOperationException("BIC cannot be changed through profile editing.");
+        if (!string.IsNullOrWhiteSpace(existing.BankIban) && string.IsNullOrWhiteSpace(updated.BankIban))
+            throw new InvalidOperationException("An existing IBAN cannot be removed through profile editing.");
+
         existing.FirstName = updated.FirstName;
         existing.LastName = updated.LastName;
         existing.Phone = updated.Phone;
@@ -319,6 +324,7 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         existing.ZipCode = updated.ZipCode;
         existing.Country = updated.Country;
         existing.Notes = updated.Notes;
+        existing.BankIban = updated.BankIban;
         existing.UpdatedAt = DateTime.UtcNow;
 
         // Reject any attempts to change restricted fields
@@ -334,8 +340,6 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
             throw new InvalidOperationException("Guardian cannot be changed through profile editing.");
         if (existing.FamilyGroupId != updated.FamilyGroupId)
             throw new InvalidOperationException("Family group cannot be changed through profile editing.");
-        if (existing.BankIban != updated.BankIban || existing.BankBic != updated.BankBic)
-            throw new InvalidOperationException("Bank details cannot be changed through profile editing.");
         if (existing.Status != updated.Status)
             throw new InvalidOperationException("Status cannot be changed through profile editing.");
 
@@ -358,7 +362,7 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         await auditService.LogAsync(
             nameof(Member), existing.Id, "ProfileUpdated",
             oldValues, existing.ToAuditJson(),
-            "FirstName,LastName,Phone,Street,City,ZipCode,Country,Notes",
+            "FirstName,LastName,Phone,Street,City,ZipCode,Country,Notes,BankIban",
             performedBy);
 
         return existing;

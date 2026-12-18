@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -10,6 +11,7 @@ using VereinMember.Areas.Membership.Pages;
 using VereinMember.Data.EntityConfigurations;
 using VereinMember.Extensions;
 using VereinMember.Services.Encryption;
+using VereinMember.Services.Validators;
 using VereinMember.Tests.Fixtures;
 
 namespace VereinMember.Tests.Services;
@@ -28,6 +30,7 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IMemberService, MemberService>();
         services.AddScoped<IFamilyGroupService, FamilyGroupService>();
+        services.AddScoped<IValidator<Member>, MemberValidator>();
         _provider = services.BuildServiceProvider();
     }
 
@@ -85,9 +88,10 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         using var scope = _provider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
         var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
+        var validator = scope.ServiceProvider.GetRequiredService<IValidator<Member>>();
         var member = await SeedMemberAsync(context);
 
-        var getModel = new ProfileModel(memberService, Mock.Of<IFamilyGroupService>())
+        var getModel = new ProfileModel(memberService, Mock.Of<IFamilyGroupService>(), validator)
         {
             PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } }
         };
@@ -95,10 +99,11 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         getResult.Should().BeOfType<PageResult>();
         getModel.Input.Id.Should().Be(member.Id);
         getModel.Input.FirstName.Should().Be("Lena");
+        getModel.Input.BankIban.Should().Be(member.BankIban);
 
         // Post only Input fields (simulating real browser form where disabled Email/Fee/Status are omitted)
         context.ChangeTracker.Clear();
-        var postModel = new ProfileModel(memberService, Mock.Of<IFamilyGroupService>())
+        var postModel = new ProfileModel(memberService, Mock.Of<IFamilyGroupService>(), validator)
         {
             PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } },
             TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(
@@ -115,7 +120,8 @@ public sealed class ProfileAndMailConfigTests : IDisposable
                 ZipCode = "86150",
                 City = "Augsburg",
                 Country = "DE",
-                Notes = "Aktualisiert"
+                Notes = "Aktualisiert",
+                BankIban = "GB82 WEST 1234 5698 7654 32"
             }
         };
 
@@ -130,8 +136,59 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         saved.City.Should().Be("Augsburg");
         saved.Email.Should().Be(member.Email);
         saved.MembershipFeeId.Should().Be(member.MembershipFeeId);
-        saved.BankIban.Should().Be("DE89370400440532013000");
+        saved.BankIban.Should().Be("GB82 WEST 1234 5698 7654 32");
+        saved.BankBic.Should().Be("COBADEFFXXX");
         saved.Status.Should().Be(MemberStatus.Active);
+    }
+
+    [Fact]
+    public async Task ProfilePage_OnPost_RejectsInvalidIban()
+    {
+        using var scope = _provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
+        var member = await SeedMemberAsync(context, "invalid.iban@example.com");
+        var input = ProfileModel.ProfileUpdateInputModel.FromMember(member);
+        input.BankIban = "DE00370400440532013000";
+        var model = new ProfileModel(
+            memberService,
+            Mock.Of<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
+        {
+            PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } },
+            Input = input
+        };
+
+        (await model.OnPostAsync()).Should().BeOfType<PageResult>();
+        model.ModelState["Input.BankIban"]!.Errors.Should().ContainSingle();
+
+        var saved = await context.Members.AsNoTracking().SingleAsync(m => m.Id == member.Id);
+        saved.BankIban.Should().Be("DE89370400440532013000");
+    }
+
+    [Fact]
+    public async Task ProfilePage_OnPost_DoesNotAllowRemovingAnExistingIban()
+    {
+        using var scope = _provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
+        var member = await SeedMemberAsync(context, "remove.iban@example.com");
+        var input = ProfileModel.ProfileUpdateInputModel.FromMember(member);
+        input.BankIban = " ";
+        var model = new ProfileModel(
+            memberService,
+            Mock.Of<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
+        {
+            PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } },
+            Input = input
+        };
+
+        (await model.OnPostAsync()).Should().BeOfType<PageResult>();
+        model.ModelState["Input.BankIban"]!.Errors.Should().ContainSingle();
+
+        var saved = await context.Members.AsNoTracking().SingleAsync(m => m.Id == member.Id);
+        saved.BankIban.Should().Be("DE89370400440532013000");
     }
 
     [Theory]
@@ -174,7 +231,10 @@ public sealed class ProfileAndMailConfigTests : IDisposable
 
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
-        var model = new ProfileModel(memberService, Mock.Of<IFamilyGroupService>())
+        var model = new ProfileModel(
+            memberService,
+            Mock.Of<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
         {
             PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } }
         };
@@ -193,7 +253,10 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
         var memberA = await SeedMemberAsync(context, "a@example.com");
 
-        var postModel = new ProfileModel(memberService, Mock.Of<IFamilyGroupService>())
+        var postModel = new ProfileModel(
+            memberService,
+            Mock.Of<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
         {
             PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(memberA.Email) } },
             Input = new ProfileModel.ProfileUpdateInputModel
@@ -216,7 +279,10 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
         var member = await SeedMemberAsync(context, "invalid.state@example.com");
 
-        var postModel = new ProfileModel(memberService, Mock.Of<IFamilyGroupService>())
+        var postModel = new ProfileModel(
+            memberService,
+            Mock.Of<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
         {
             PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } },
             Input = new ProfileModel.ProfileUpdateInputModel
@@ -299,7 +365,10 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
-        var model = new ProfileModel(memberService, scope.ServiceProvider.GetRequiredService<IFamilyGroupService>())
+        var model = new ProfileModel(
+            memberService,
+            scope.ServiceProvider.GetRequiredService<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
         {
             PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } }
         };
@@ -321,7 +390,10 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
         var member = await SeedMemberAsync(context, "no.family@example.com");
 
-        var model = new ProfileModel(memberService, Mock.Of<IFamilyGroupService>())
+        var model = new ProfileModel(
+            memberService,
+            Mock.Of<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
         {
             PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } }
         };

@@ -407,6 +407,8 @@ public sealed class MemberServiceTests : IClassFixture<DbFixture>
         var fee = CreateAdultFee();
         var member = CreateAdultMember(0, "profile@example.com", fee);
         member.Phone = "old phone";
+        member.BankIban = "DE89370400440532013000";
+        member.BankBic = "COBADEFFXXX";
         context.MembershipFees.Add(fee);
         context.Members.Add(member);
         await context.SaveChangesAsync();
@@ -420,6 +422,8 @@ public sealed class MemberServiceTests : IClassFixture<DbFixture>
             Email = member.Email,
             BirthDate = member.BirthDate,
             MembershipFeeId = member.MembershipFeeId,
+            BankIban = "GB82WEST12345698765432",
+            BankBic = member.BankBic,
             Status = member.Status
         };
         // UpdateOwnProfileAsync loads a detached entity and attaches it for saving.
@@ -430,22 +434,74 @@ public sealed class MemberServiceTests : IClassFixture<DbFixture>
         auditMock.Verify(a => a.LogAsync(
             nameof(Member), member.Id, "ProfileUpdated",
             It.IsAny<string>(), It.IsAny<string>(),
-            "FirstName,LastName,Phone,Street,City,ZipCode,Country,Notes",
+            "FirstName,LastName,Phone,Street,City,ZipCode,Country,Notes,BankIban",
             "profile-user"), Times.Once);
         var audit = auditMock.Invocations.Single(i => i.Method.Name == nameof(IAuditService.LogAsync));
         using var oldValues = JsonDocument.Parse((string)audit.Arguments[3]!);
         using var newValues = JsonDocument.Parse((string)audit.Arguments[4]!);
         oldValues.RootElement.GetProperty(nameof(Member.FirstName)).GetString().Should().Be("John");
         oldValues.RootElement.GetProperty(nameof(Member.Phone)).GetString().Should().Be("old phone");
+        oldValues.RootElement.GetProperty("HasBankIban").GetBoolean().Should().BeTrue();
         oldValues.RootElement.GetProperty(nameof(Member.UpdatedAt)).GetDateTime().Should().Be(originalUpdatedAt);
         newValues.RootElement.GetProperty(nameof(Member.FirstName)).GetString().Should().Be("New name");
         newValues.RootElement.GetProperty(nameof(Member.Phone)).GetString().Should().Be("new phone");
+        newValues.RootElement.GetProperty("HasBankIban").GetBoolean().Should().BeTrue();
+        ((string)audit.Arguments[3]!).Should().NotContain("DE89370400440532013000");
+        ((string)audit.Arguments[4]!).Should().NotContain("GB82WEST12345698765432");
         newValues.RootElement.GetProperty(nameof(Member.UpdatedAt)).GetDateTime().Should().Be(result.UpdatedAt);
         result.UpdatedAt.Should().BeAfter(originalUpdatedAt);
 
         var saved = await context.Members.AsNoTracking().SingleAsync(m => m.Id == member.Id);
         saved.FirstName.Should().Be("New name");
         saved.Phone.Should().Be("new phone");
+        saved.BankIban.Should().Be("GB82WEST12345698765432");
+        saved.BankBic.Should().Be("COBADEFFXXX");
+    }
+
+    [Fact]
+    public async Task UpdateOwnProfile_RejectsBicChangesAndRemovingAnExistingIban()
+    {
+        await using var context = _dbFixture.CreateContext();
+        var service = new MemberService(context, Mock.Of<IAuditService>());
+        var fee = CreateAdultFee();
+        var member = CreateAdultMember(0, "restricted-bank@example.com", fee);
+        member.BankIban = "DE89370400440532013000";
+        member.BankBic = "COBADEFFXXX";
+        context.MembershipFees.Add(fee);
+        context.Members.Add(member);
+        await context.SaveChangesAsync();
+
+        var bicUpdate = new Member
+        {
+            Id = member.Id,
+            Email = member.Email,
+            BirthDate = member.BirthDate,
+            MembershipFeeId = member.MembershipFeeId,
+            BankIban = member.BankIban,
+            BankBic = "OTHERBICXXX",
+            Status = member.Status
+        };
+        var changeBic = () => service.UpdateOwnProfileAsync(member.Id, bicUpdate, "profile-user");
+        await changeBic.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("BIC cannot be changed through profile editing.");
+
+        var removeIban = new Member
+        {
+            Id = member.Id,
+            Email = member.Email,
+            BirthDate = member.BirthDate,
+            MembershipFeeId = member.MembershipFeeId,
+            BankIban = null,
+            BankBic = member.BankBic,
+            Status = member.Status
+        };
+        var clearIban = () => service.UpdateOwnProfileAsync(member.Id, removeIban, "profile-user");
+        await clearIban.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("An existing IBAN cannot be removed through profile editing.");
+
+        var saved = await context.Members.AsNoTracking().SingleAsync(m => m.Id == member.Id);
+        saved.BankIban.Should().Be("DE89370400440532013000");
+        saved.BankBic.Should().Be("COBADEFFXXX");
     }
 
     // ----------------------------------------------------------------------- //

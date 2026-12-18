@@ -235,10 +235,12 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
 
         await page.Locator("#Input_Phone").FillAsync("01234 567890");
         await page.Locator("#Input_City").FillAsync("Neue Teststadt");
+        await page.Locator("#Input_BankIban").FillAsync("GB82 WEST 1234 5698 7654 32");
         await page.GetByRole(AriaRole.Button, new() { Name = "Speichern", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Profil erfolgreich aktualisiert.");
         Assert.Equal(host.BaseUrl + "/Membership/Profile", page.Url);
         Assert.Equal("Neue Teststadt", await page.Locator("#Input_City").InputValueAsync());
+        Assert.Equal("GB82 WEST 1234 5698 7654 32", await page.Locator("#Input_BankIban").InputValueAsync());
 
         await page.Locator("form").GetByRole(AriaRole.Link, new() { Name = "Abmelden", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Anmelden", Exact = true }))
