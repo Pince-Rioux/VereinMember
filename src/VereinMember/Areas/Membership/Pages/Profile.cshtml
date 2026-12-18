@@ -93,6 +93,16 @@
         <span asp-validation-for="Input.Country" class="text-danger"></span>
     </div>
 
+    <div class="col-12 mt-3">
+        <h5 class="border-bottom pb-2">Zahlungsinformationen</h5>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Input.BankIban" class="form-label">IBAN</label>
+        <input asp-for="Input.BankIban" class="form-control" autocomplete="off" maxlength="42" />
+        <div class="form-text">Eine vorhandene IBAN kann hier geändert, aber nicht entfernt werden.</div>
+        <span asp-validation-for="Input.BankIban" class="text-danger"></span>
+    </div>
+
     @if (Model.Member.FamilyGroup != null)
     {
         <div class="col-12 mt-3">

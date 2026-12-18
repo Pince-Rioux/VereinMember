@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using VereinMember.Extensions;
@@ -17,6 +18,7 @@ namespace VereinMember.Areas.Membership.Pages;
 public class ProfileModel(
     IMemberService memberService,
     IFamilyGroupService familyGroupService,
+    IValidator<Member> validator,
     IInvitationService? invitationService = null,
     IMemberAccountService? accountService = null,
     IConfiguration? configuration = null,
@@ -87,6 +89,22 @@ public class ProfileModel(
             return Forbid();
         }
 
+        var bankIban = MembershipFormHelper.TrimToNull(Input.BankIban);
+        if (!string.IsNullOrWhiteSpace(currentMember.BankIban) && bankIban is null)
+        {
+            ModelState.AddModelError("Input.BankIban", "Eine vorhandene IBAN kann im Profil nicht entfernt werden.");
+        }
+        else if (!string.Equals(bankIban, currentMember.BankIban, StringComparison.Ordinal))
+        {
+            var ibanValidation = await validator.ValidateAsync(
+                new Member { BankIban = bankIban },
+                options => options.IncludeProperties(member => member.BankIban));
+            foreach (var error in ibanValidation.Errors)
+            {
+                ModelState.AddModelError($"Input.{error.PropertyName}", error.ErrorMessage);
+            }
+        }
+
         if (!ModelState.IsValid)
         {
             Member = currentMember;
@@ -116,7 +134,7 @@ public class ProfileModel(
                 DepartmentId = currentMember.DepartmentId,
                 GuardianMemberId = currentMember.GuardianMemberId,
                 FamilyGroupId = currentMember.FamilyGroupId,
-                BankIban = currentMember.BankIban,
+                BankIban = bankIban,
                 BankBic = currentMember.BankBic,
                 Status = currentMember.Status
             };
@@ -289,6 +307,10 @@ public class ProfileModel(
         [MaxLength(2000)]
         public string? Notes { get; set; }
 
+        [Display(Name = "IBAN")]
+        [MaxLength(42)]
+        public string? BankIban { get; set; }
+
         public static ProfileUpdateInputModel FromMember(Member member) => new()
         {
             Id = member.Id,
@@ -300,7 +322,8 @@ public class ProfileModel(
             ZipCode = member.ZipCode,
             City = member.City,
             Country = member.Country,
-            Notes = member.Notes
+            Notes = member.Notes,
+            BankIban = member.BankIban
         };
     }
 }
