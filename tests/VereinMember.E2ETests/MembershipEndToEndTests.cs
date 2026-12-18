@@ -104,6 +104,42 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
     }
 
     [Fact]
+    public async Task FamilyMember_CanAddAnotherMemberAndSendAnInvitation()
+    {
+        var email = $"family-{Guid.NewGuid():N}@example.test";
+        var newMemberEmail = $"family-add-{Guid.NewGuid():N}@example.test";
+        const string password = "FamilyPassword123";
+        await host.CreateFamilyMemberAccountAsync(email, password);
+
+        await using var page = await host.NewPageAsync();
+        await page.GotoAsync("/Membership/Login");
+        await page.Locator("#Input_Email").FillAsync(email);
+        await page.Locator("#Input_Password").FillAsync(password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile");
+
+        await page.Locator("#NewFamilyMember_FirstName").FillAsync("Alex");
+        await page.Locator("#NewFamilyMember_LastName").FillAsync("Mitglied");
+        await page.Locator("#NewFamilyMember_Email").FillAsync(newMemberEmail);
+        await page.Locator("select[name='NewFamilyMember.BirthDay']").SelectOptionAsync("15");
+        await page.Locator("select[name='NewFamilyMember.BirthMonth']").SelectOptionAsync("6");
+        await page.Locator("select[name='NewFamilyMember.BirthYear']").SelectOptionAsync("2010");
+        var formAction = await page.Locator("form[method='post']").Nth(1).GetAttributeAsync("action");
+        Assert.Contains("handler=AddFamilyMember", formAction);
+        var response = await page.RunAndWaitForResponseAsync(
+            () => page.GetByRole(AriaRole.Button, new() { Name = "Familienmitglied hinzufügen" }).ClickAsync(),
+            result => result.Request.Method == "POST");
+        Assert.True(response.Status is 302 or 303,
+            $"Expected the profile handler to redirect, got HTTP {response.Status}: " +
+            await page.Locator("main").InnerTextAsync());
+
+        await Assertions.Expect(page.Locator(".alert-success"))
+            .ToContainTextAsync("Familienmitglied wurde hinzugefügt");
+        await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Alex Mitglied");
+        await host.WaitForInvitationLinkAsync(newMemberEmail);
+    }
+
+    [Fact]
     public async Task FirstAdminMustChangePasswordBeforeUsingMembership()
     {
         const string email = "browser-admin@example.test";

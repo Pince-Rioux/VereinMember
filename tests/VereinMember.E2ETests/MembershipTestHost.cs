@@ -33,6 +33,7 @@ public sealed class MembershipTestHost : IAsyncLifetime
     public string BaseUrl { get; private set; } = string.Empty;
     public string MailDirectory => Path.Combine(_tempDirectory, "mail");
     public int AdultFeeId { get; private set; }
+    public int FamilyFeeId { get; private set; }
 
     public async Task InitializeAsync()
     {
@@ -46,7 +47,6 @@ public sealed class MembershipTestHost : IAsyncLifetime
             ContentRootPath = _tempDirectory
         });
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
-        builder.WebHost.UseUrls("http://127.0.0.1:0").UseStaticWebAssets();
         builder.Configuration.Sources.Clear();
         _configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -59,6 +59,7 @@ public sealed class MembershipTestHost : IAsyncLifetime
             ["MembershipMail:DefaultFrom:Name"] = "VereinMember-Tests"
         }).Build();
         builder.Configuration.AddConfiguration(_configuration);
+        builder.WebHost.UseUrls("http://127.0.0.1:0").UseStaticWebAssets();
 
         builder.Services.AddRazorPages().AddApplicationPart(typeof(MembershipDbContext).Assembly);
         builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
@@ -103,9 +104,16 @@ public sealed class MembershipTestHost : IAsyncLifetime
                 Category = FeeCategory.Adult,
                 IsDefault = true
             };
-            db.MembershipFees.Add(fee);
+            var familyFee = new MembershipFee
+            {
+                Name = "Familie",
+                Amount = 80,
+                Category = FeeCategory.Family
+            };
+            db.MembershipFees.AddRange(fee, familyFee);
             await db.SaveChangesAsync();
             AdultFeeId = fee.Id;
+            FamilyFeeId = familyFee.Id;
         }
 
         _playwright = await Playwright.CreateAsync();
@@ -215,6 +223,36 @@ public sealed class MembershipTestHost : IAsyncLifetime
         if (!await accountService.SetPasswordAsync(email, password))
         {
             throw new InvalidOperationException("The E2E membership account could not be created.");
+        }
+    }
+
+    public async Task CreateFamilyMemberAccountAsync(string email, string password)
+    {
+        await using var scope = _app!.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var now = DateTime.UtcNow;
+        var family = new FamilyGroup { Name = "E2E Family", CreatedAt = now };
+        var member = new Member
+        {
+            FirstName = "Familien",
+            LastName = "Mitglied",
+            Email = email,
+            BirthDate = new DateTime(1990, 1, 1),
+            JoinedAt = now,
+            Status = MemberStatus.Active,
+            MembershipFeeId = FamilyFeeId,
+            FamilyGroup = family,
+            CreatedAt = now,
+            UpdatedAt = now,
+            CreatedBy = "e2e-test"
+        };
+        db.Members.Add(member);
+        await db.SaveChangesAsync();
+
+        var accountService = scope.ServiceProvider.GetRequiredService<IMemberAccountService>();
+        if (!await accountService.SetPasswordAsync(email, password))
+        {
+            throw new InvalidOperationException("The E2E family membership account could not be created.");
         }
     }
 

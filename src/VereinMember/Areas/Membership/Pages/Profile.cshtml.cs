@@ -140,6 +140,17 @@ public class ProfileModel(
 
     public async Task<IActionResult> OnPostAddFamilyMemberAsync()
     {
+        // This form does not post profile fields, so their validation must not block this handler.
+        foreach (var key in ModelState.Keys
+                     .Where(key => key.Equals(nameof(Input), StringComparison.OrdinalIgnoreCase)
+                                   || key.StartsWith($"{nameof(Input)}.", StringComparison.OrdinalIgnoreCase))
+                     .ToArray())
+        {
+            ModelState.Remove(key);
+        }
+        ModelState.Remove(nameof(ProfileUpdateInputModel.FirstName));
+        ModelState.Remove(nameof(ProfileUpdateInputModel.LastName));
+
         var email = User.Identity?.Name;
         if (string.IsNullOrEmpty(email))
         {
