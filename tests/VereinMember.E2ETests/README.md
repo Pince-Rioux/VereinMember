@@ -29,6 +29,18 @@ Danach:
 dotnet test tests/VereinMember.E2ETests/VereinMember.E2ETests.csproj --no-build
 ```
 
+Die CI misst zusätzlich die Zeilenabdeckung der Razor-Page-Handler und veröffentlicht
+den Cobertura-Bericht als Workflow-Artefakt. Lokal kann derselbe Bericht erzeugt werden:
+
+```sh
+dotnet test tests/VereinMember.E2ETests/VereinMember.E2ETests.csproj \
+  --collect:"XPlat Code Coverage" \
+  --settings coverlet.razorpages.runsettings
+```
+
+Diese Messung umfasst die PageModel-Handler, nicht die generierten Razor-Markup-Klassen.
+Für die Services erzwingt `coverlet.runsettings` weiterhin mindestens 80 % Zeilenabdeckung.
+
 Nur die bisherigen Tests ohne Browser ausführen:
 
 ```sh

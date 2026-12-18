@@ -46,13 +46,40 @@ jobs:
       - name: Install Playwright browser
         run: pwsh tests/VereinMember.E2ETests/bin/Release/net8.0/playwright.ps1 install --with-deps chromium
 
-      - name: Test
+      - name: Test and measure service coverage
         env:
           VEREINMEMBER_SQLSERVER_TEST_CONNECTION_STRING: "Server=127.0.0.1,1433;Database=master;User Id=sa;Password=VereinMember_CI!${{ github.run_id }}Aa;Encrypt=False;TrustServerCertificate=True"
-        run: dotnet test VereinMember.slnx --no-build --configuration Release --verbosity minimal
-
-      - name: Verify service coverage
         run: dotnet test tests/VereinMember.Tests/VereinMember.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage" --settings coverlet.runsettings --verbosity minimal
+
+      - name: Test and measure Razor Pages coverage
+        run: dotnet test tests/VereinMember.E2ETests/VereinMember.E2ETests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage" --settings coverlet.razorpages.runsettings --verbosity minimal
+
+      - name: Summarize coverage reports
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          reports = sorted(Path("tests").glob("**/TestResults/**/coverage.cobertura.xml"))
+          if not reports:
+              print("No Cobertura coverage reports were produced.")
+          for report in reports:
+              root = ET.parse(report).getroot()
+              covered = int(root.attrib["lines-covered"])
+              valid = int(root.attrib["lines-valid"])
+              rate = 100 * covered / valid if valid else 0
+              print(f"{report}: {covered}/{valid} lines covered ({rate:.2f}%)")
+          PY
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: tests/**/TestResults/**/coverage.cobertura.xml
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Pack
         run: dotnet pack src/VereinMember/VereinMember.csproj --no-build --configuration Release -o .nupkg-test

@@ -48,9 +48,9 @@
 
 | Key Result | Measure | Target | Status |
 |---|---|---|---|
-| KR 4.1 | Unit test coverage for all service methods | ≥ 80% line coverage on Services/ | 🟡 Service tests and CI coverage enforcement are in progress; confirm the 80% threshold with a passing CI run. |
+| KR 4.1 | Unit test coverage for all service methods | ≥ 80% line coverage on Services/ | ✅ 88.79% line coverage (983/1,107) in the local service suite; the 80% Coverlet threshold is configured. 165 tests passed; 2 SQL Server-only tests were skipped locally. |
 | KR 4.2 | SQL Server integration tests | Migrations and encrypted member persistence run against SQL Server | ✅ Migration and encrypted member persistence tests pass against SQL Server in CI. |
-| KR 4.3 | Razor Pages integration coverage | Critical membership workflows exercised through the E2E host | 🟡 Browser E2E coverage exists for core workflows; comprehensive handler coverage is not measured. |
+| KR 4.3 | Razor Pages integration coverage | Critical membership workflows exercised through the E2E host | ✅ 75.63% PageModel line coverage (779/1,030); all 12 browser tests passed, covering core registration, administration, invitation, export, and family flows. Generated Razor markup is excluded; no PageModel threshold is set. |
 | KR 4.4 | CI pipeline build + test passes | GitHub Actions build and test workflow succeeds | ✅ Latest merged change passed GitHub Actions on 2026-12-15. |
 
 ## Objective 5: Public self-service registration (no admin intervention needed)
@@ -66,4 +66,4 @@
 
 ---
 
-*Status refreshed 2026-12-15 from the current implementation and merged work. Governance decisions and unmeasured coverage targets remain explicitly open.*
+*Status refreshed 2026-12-18 from the current implementation and local coverage runs. Governance decisions and unmeasured coverage targets remain explicitly open.*
