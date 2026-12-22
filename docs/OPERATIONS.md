@@ -16,6 +16,10 @@ Use the generic keys documented in the [hosting guide](../README.md#configuratio
   fallback.
 - `MembershipEncryption:Key` or `MEMBERSHIP_ENCRYPTION_KEY` for the Base64
   32-byte AES-256-GCM key. Startup fails if the key is missing or invalid.
+- `MembershipCard:SigningPrivateKey` for a persistent base64-encoded PKCS#8
+  P-256 private key. Store it separately from the bank-encryption key in the
+  deployment secret store. If unset, profile cards are unavailable and the
+  Admin verifier page reports that signing is not configured.
 - `MembershipMail:Mode` must explicitly be `File`, `Smtp`, or `Log`.
   `Smtp` requires a server, verified TLS (`StartTls` or `SslOnConnect`), and
   `AllowInsecure=false`. `File` writes `.eml` files; `Log` does not deliver mail
@@ -26,6 +30,28 @@ Use the generic keys documented in the [hosting guide](../README.md#configuratio
 The design-time EF Core factory requires `MEMBERSHIP_CONNECTION_STRING`.
 Legacy `ClubMembership:*`, `ClubMembershipDb`, and `VolleyballClub` settings
 remain accepted for compatibility; use the generic names for new deployments.
+
+### Membership card signing and offline verification
+
+Generate a P-256 key pair outside the application and store the base64 PKCS#8
+private key as `MembershipCard__SigningPrivateKey` in the host's secret store:
+
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out membership-card-key.pem
+openssl pkcs8 -topk8 -nocrypt -in membership-card-key.pem -outform DER | base64 -w0
+```
+
+Never commit the private key or use the bank-encryption key for signing. Keep
+the same private key across deployments and backups. An Admin downloads the
+standalone HTML verifier from `/Membership/CardVerifier`; it contains only the
+public key and has no external dependencies. Give staff a trusted copy before
+they need to verify cards offline. Staff can scan using the verifier camera
+where supported, or paste text from an offline QR scanner.
+
+Replacing the signing key changes the public key in newly downloaded verifiers;
+previous cards will no longer validate with those verifiers. Plan key rotation
+with card reissue and verifier redistribution. A card's offline signature
+confirms the club-issued details and its expiry, not real-time membership status.
 
 ## Accounts and invitation recovery
 

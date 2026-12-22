@@ -165,6 +165,43 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_ConfirmPassword").FillAsync(newPassword);
         await page.GetByRole(AriaRole.Button, new() { Name = "Passwort speichern", Exact = true }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Admin");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Mitgliedsausweise prüfen" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/CardVerifier");
+        var verifierDownload = await page.RunAndWaitForDownloadAsync(
+            () => page.GetByRole(AriaRole.Link, new() { Name = "Offline-Prüfer herunterladen" }).ClickAsync());
+        Assert.Equal("vcn-card-verifier.html", verifierDownload.SuggestedFilename);
+        var verifierPath = await verifierDownload.PathAsync();
+        Assert.NotNull(verifierPath);
+        Assert.Contains("crypto.subtle.verify", await File.ReadAllTextAsync(verifierPath));
+        var savedVerifierPath = Path.Combine(
+            Path.GetTempPath(),
+            $"vcn-card-verifier-{Guid.NewGuid():N}.html");
+        try
+        {
+            await verifierDownload.SaveAsAsync(savedVerifierPath);
+            await page.GotoAsync(new Uri(savedVerifierPath).AbsoluteUri);
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "VCN Membership Card Verifier" }))
+                .ToBeVisibleAsync();
+            await page.Locator("#token").FillAsync(await host.CreateCardTokenAsync());
+            await page.GetByRole(AriaRole.Button, new() { Name = "Verify card" }).ClickAsync();
+            await Assertions.Expect(page.Locator("#result")).ToContainTextAsync("VALID - Offline Testmitglied");
+
+            var tamperedParts = (await page.Locator("#token").InputValueAsync()).Split('.');
+            tamperedParts[2] = (tamperedParts[2][0] == 'A' ? 'B' : 'A') + tamperedParts[2][1..];
+            await page.Locator("#token").FillAsync(string.Join('.', tamperedParts));
+            await page.GetByRole(AriaRole.Button, new() { Name = "Verify card" }).ClickAsync();
+            await Assertions.Expect(page.Locator("#result")).ToContainTextAsync("Signature invalid");
+
+            await page.Locator("#token").FillAsync(
+                await host.CreateCardTokenAsync(DateTimeOffset.UtcNow.AddYears(-2)));
+            await page.GetByRole(AriaRole.Button, new() { Name = "Verify card" }).ClickAsync();
+            await Assertions.Expect(page.Locator("#result")).ToContainTextAsync("Card expired after");
+        }
+        finally
+        {
+            File.Delete(savedVerifierPath);
+        }
+        await page.GotoAsync("/Membership/Admin");
         Assert.True((await page.GotoAsync("/HostAdmin"))!.Ok);
         await stalePage.GotoAsync("/HostAdmin");
         Assert.Contains("/Membership/AccessDenied", stalePage.Url);
@@ -232,6 +269,9 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_Password").FillAsync(password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile", new() { Timeout = 15_000 });
+        await Assertions.Expect(page.Locator(".membership-card")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(".membership-card")).ToContainTextAsync("VCN");
+        await Assertions.Expect(page.Locator(".membership-card-qr svg")).ToBeVisibleAsync();
 
         await page.Locator("#Input_Phone").FillAsync("01234 567890");
         await page.Locator("#Input_City").FillAsync("Neue Teststadt");

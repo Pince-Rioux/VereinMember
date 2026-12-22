@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -35,6 +36,12 @@ public sealed class MembershipTestHost : IAsyncLifetime
     public int AdultFeeId { get; private set; }
     public int FamilyFeeId { get; private set; }
 
+    private static string CreateCardSigningKey()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return Convert.ToBase64String(key.ExportPkcs8PrivateKey());
+    }
+
     public async Task InitializeAsync()
     {
         Directory.CreateDirectory(Path.Combine(_tempDirectory, "wwwroot"));
@@ -53,6 +60,7 @@ public sealed class MembershipTestHost : IAsyncLifetime
             ["Membership:Enabled"] = "true",
             ["ConnectionStrings:MembershipDb"] = "Not used: the test host overrides the provider",
             ["MembershipEncryption:Key"] = Convert.ToBase64String(Enumerable.Range(0, 32).Select(i => (byte)i).ToArray()),
+            ["MembershipCard:SigningPrivateKey"] = CreateCardSigningKey(),
             ["MembershipMail:Mode"] = "File",
             ["MembershipMail:File:Path"] = MailDirectory,
             ["MembershipMail:DefaultFrom:Email"] = "tests@example.test",
@@ -224,6 +232,17 @@ public sealed class MembershipTestHost : IAsyncLifetime
         {
             throw new InvalidOperationException("The E2E membership account could not be created.");
         }
+
+    }
+
+    public async Task<string> CreateCardTokenAsync(DateTimeOffset? issuedAt = null)
+    {
+        await using var scope = _app!.Services.CreateAsyncScope();
+        var cardService = scope.ServiceProvider.GetRequiredService<IMembershipCardService>();
+        return cardService.CreateCards(
+        [
+            new MembershipCardSubject(42001, "Offline", "Testmitglied", MemberStatus.Active)
+        ], issuedAt).Single().QrPayload;
     }
 
     public async Task CreateFamilyMemberAccountAsync(string email, string password)

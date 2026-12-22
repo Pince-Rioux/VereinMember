@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VCN Membership Card Verifier</title>
+  <style>
+    :root { color-scheme: light; font: 16px system-ui, sans-serif; color: #202b36; }
+    body { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+    h1 { color: #173b57; }
+    label { display: block; margin: 1rem 0 .4rem; font-weight: 650; }
+    textarea { box-sizing: border-box; width: 100%; min-height: 8rem; padding: .7rem; font: inherit; }
+    button { margin: .75rem 0; padding: .65rem 1rem; font: inherit; cursor: pointer; }
+    #result { margin-top: 1rem; padding: 1rem; border: 1px solid #aeb8c2; border-radius: .35rem; }
+    #result[data-state="valid"] { border-color: #16803c; background: #eaf7ed; }
+    #result[data-state="invalid"] { border-color: #a32121; background: #fff0f0; }
+    video { display: none; width: 100%; max-height: 20rem; background: #111; }
+    .hint { color: #4b5966; }
+  </style>
+</head>
+<body>
+  <h1>VCN Membership Card Verifier</h1>
+  <p class="hint">This standalone verifier works offline. Scan the card with a QR scanner and paste its text below. A valid signature confirms the club-issued card details; the card remains valid through its printed expiry date.</p>
+  <label for="token">QR code text</label>
+  <textarea id="token" autocomplete="off" spellcheck="false" autofocus></textarea>
+  <button id="verify" type="button">Verify card</button>
+  <button id="camera" type="button" hidden>Scan with camera</button>
+  <video id="video" playsinline></video>
+  <div id="result" role="status" aria-live="polite">Ready to verify.</div>
+  <script>
+    const trustedPublicKey = "__PUBLIC_KEY__";
+    const tokenInput = document.getElementById("token");
+    const result = document.getElementById("result");
+    const cameraButton = document.getElementById("camera");
+    const video = document.getElementById("video");
+    let cameraStream;
+    const toBytes = (text) => {
+      const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+      return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    };
+    const show = (state, message) => {
+      result.dataset.state = state;
+      result.textContent = message;
+    };
+    async function verifyCard() {
+      show("", "Checking signature and expiry...");
+      try {
+        const parts = tokenInput.value.trim().split(".");
+        if (parts.length !== 3 || parts[0] !== "VCN1") {
+          throw new Error("This is not a supported VCN membership card.");
+        }
+        const payloadBytes = toBytes(parts[1]);
+        const signature = toBytes(parts[2]);
+        const payload = JSON.parse(new TextDecoder().decode(payloadBytes));
+        if (payload.v !== 1 || payload.c !== "VCN" ||
+            !Number.isInteger(payload.n) || payload.n < 1 ||
+            typeof payload.name !== "string" ||
+            !Number.isSafeInteger(payload.iat) || !Number.isSafeInteger(payload.exp)) {
+          throw new Error("The card data is incomplete or invalid.");
+        }
+        const publicKey = await crypto.subtle.importKey(
+          "spki", toBytes(trustedPublicKey), { name: "ECDSA", namedCurve: "P-256" },
+          false, ["verify"]);
+        const validSignature = await crypto.subtle.verify(
+          { name: "ECDSA", hash: "SHA-256" }, publicKey, signature, payloadBytes);
+        if (!validSignature) {
+          throw new Error("Signature invalid - do not accept this card.");
+        }
+        const expiry = new Date(payload.exp * 1000);
+        if (expiry.getTime() <= Date.now()) {
+          const validThrough = new Date(expiry.getTime() - 1).toISOString().slice(0, 10);
+          throw new Error(`Card expired after ${validThrough}.`);
+        }
+        if (payload.iat * 1000 > Date.now() + 5 * 60 * 1000) {
+          throw new Error("The card issue date is in the future.");
+        }
+        const expiryText = new Date(expiry.getTime() - 1).toISOString().slice(0, 10);
+        show("valid", `VALID - ${payload.name} | Member no. ${payload.n} | valid through ${expiryText}`);
+      } catch (error) {
+        show("invalid", error instanceof Error ? error.message : "The card could not be verified.");
+      }
+    }
+    document.getElementById("verify").addEventListener("click", verifyCard);
+    tokenInput.addEventListener("keydown", (event) => {
+      if (event.ctrlKey && event.key === "Enter") verifyCard();
+    });
+    if ("BarcodeDetector" in window && navigator.mediaDevices?.getUserMedia) {
+      cameraButton.hidden = false;
+      cameraButton.addEventListener("click", async () => {
+        try {
+          const detector = new BarcodeDetector({ formats: ["qr_code"] });
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          video.srcObject = cameraStream;
+          video.style.display = "block";
+          await video.play();
+          cameraButton.textContent = "Camera active - point at a QR code";
+          const scan = async () => {
+            if (!cameraStream) return;
+            try {
+              const codes = await detector.detect(video);
+              if (codes.length) {
+                tokenInput.value = codes[0].rawValue;
+                cameraStream.getTracks().forEach((track) => track.stop());
+                cameraStream = undefined;
+                video.style.display = "none";
+                await verifyCard();
+                cameraButton.textContent = "Scan with camera";
+                return;
+              }
+              requestAnimationFrame(scan);
+            } catch {
+              cameraStream?.getTracks().forEach((track) => track.stop());
+              cameraStream = undefined;
+              video.style.display = "none";
+              show("invalid", "Camera scanning failed. Paste the QR scanner's text instead.");
+            }
+          };
+          requestAnimationFrame(scan);
+        } catch {
+          show("invalid", "Camera access failed. Paste the QR scanner's text instead.");
+        }
+      });
+    }
+  </script>
+</body>
+</html>

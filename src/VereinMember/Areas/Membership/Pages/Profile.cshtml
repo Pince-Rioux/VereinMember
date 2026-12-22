@@ -23,6 +23,52 @@
     return;
 }
 
+<section class="membership-cards-section" aria-labelledby="membership-cards-heading">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+        <h2 id="membership-cards-heading">Mitgliedsausweis</h2>
+        @if (Model.MembershipCards.Count > 0)
+        {
+            <button type="button" class="btn btn-outline-primary no-print" onclick="window.print()">Ausweise drucken / als PDF speichern</button>
+        }
+    </div>
+    @if (Model.CardsUnavailable)
+    {
+        <div class="alert alert-info no-print">Mitgliedsausweise sind derzeit noch nicht eingerichtet.</div>
+    }
+    else if (Model.MembershipCards.Count == 0)
+    {
+        <div class="alert alert-info no-print">Für aktive Mitglieder werden hier Ausweise angezeigt.</div>
+    }
+    else
+    {
+        <div class="membership-cards">
+            @foreach (var card in Model.MembershipCards)
+            {
+                var validThrough = card.ExpiresAt.AddTicks(-1);
+                <article class="membership-card" aria-label="Mitgliedsausweis für @card.FullName">
+                    <div class="membership-card-heading">
+                        <span class="membership-card-club">VCN</span>
+                        <span class="membership-card-title">Mitgliedsausweis</span>
+                    </div>
+                    <div class="membership-card-details">
+                        <div>
+                            <span class="membership-card-label">Name</span>
+                            <strong class="membership-card-name">@card.FullName</strong>
+                            <span class="membership-card-label">Mitgliedsnummer</span>
+                            <strong>@card.MemberNumber</strong>
+                            <span class="membership-card-validity">Gültig bis @validThrough.UtcDateTime.ToString("dd.MM.yyyy") UTC</span>
+                        </div>
+                        <div class="membership-card-qr" aria-label="Offline prüfbarer QR-Code">
+                            @Html.Raw(card.QrSvg)
+                            <span class="membership-card-qr-mark">@card.CenterLabel</span>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
 <form method="post" class="row g-3">
     <div asp-validation-summary="ModelOnly" class="text-danger col-12"></div>
     <input type="hidden" asp-for="Input.Id" />

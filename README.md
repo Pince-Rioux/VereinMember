@@ -127,6 +127,7 @@ required by the library.
 | `Membership:Enabled` | Enables membership endpoints; defaults to `false` when omitted. |
 | `Membership:PublicBaseUrl` | Trusted HTTPS origin used to build invitation/activation links. HTTP is accepted only for loopback development. |
 | `MembershipEncryption:Key` or `MEMBERSHIP_ENCRYPTION_KEY` | Base64-encoded 32-byte AES-256-GCM key. Startup fails if missing or invalid. |
+| `MembershipCard:SigningPrivateKey` | Optional base64-encoded PKCS#8 P-256 private key for signed membership cards. Keep this key persistent and in a secret store; without it cards and offline verifiers are unavailable. |
 | `MembershipMail:Mode` | Required `File`, `Smtp`, or `Log` delivery mode. SMTP requires verified TLS settings. |
 | `MembershipUi:LayoutPath` | Optional host layout path; defaults to the RCL layout. |
 
@@ -164,6 +165,20 @@ Self-registration requires a valid IBAN and separate confirmation of the
 membership/data declaration and the SEPA direct-debit mandate. The main member's
 record stores both consent timestamps and text versions; family members use the
 main applicant's payment mandate.
+
+## Membership cards
+
+Active members can print an individual card from their profile; family profiles
+show cards for each active family member. Each card includes the member's name
+and existing member number, a signed QR code, and an expiry one year after issue.
+The QR's center mark shows the valid-through year followed by `VCN`. The QR
+contains no contact, address, bank, or birth-date information.
+
+An Admin can download the standalone verifier from
+`/Membership/CardVerifier`. Save and distribute it through a trusted channel
+before offline use; it verifies the card's P-256 signature and expiry without
+network access. If a member's status changes, an already-issued card remains
+valid until its printed expiry, as agreed for offline verification.
 
 The displayed wording in `Areas/Membership/Pages/Register.cshtml` and the version
 constants in `Register.cshtml.cs` must change together. Do not rewrite the meaning

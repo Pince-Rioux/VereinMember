@@ -1,4 +1,6 @@
 using System.Text.Json;
+using VereinMember.Data.EntityConfigurations;
+using VereinMember.Services.Encryption;
 using VereinMember.Tests.Fixtures;
 
 namespace VereinMember.Services.Tests;
@@ -9,6 +11,7 @@ public sealed class MemberServiceTests : IClassFixture<DbFixture>
 
     public MemberServiceTests(DbFixture dbFixture)
     {
+        MembershipEncryption.Initialize(new AesEncryptionService(TestEncryptionKey.Value));
         _dbFixture = dbFixture;
     }
 
