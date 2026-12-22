@@ -120,7 +120,8 @@ public sealed class MembershipCardService : IMembershipCardService
 
         using var generator = new QRCodeGenerator();
         using var qrData = generator.CreateQrCode(token, QRCodeGenerator.ECCLevel.H);
-        var qrSvg = new SvgQRCode(qrData).GetGraphic(4);
+        var qrSvg = new SvgQRCode(qrData).GetGraphic(
+            4, "#000000", "#FFFFFF", true, SvgQRCode.SizingMode.ViewBoxAttribute, null);
 
         return new MembershipCard(
             member.MemberNumber,

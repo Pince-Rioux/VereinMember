@@ -1,4 +1,6 @@
 using Microsoft.Playwright;
+using ZXing;
+using ZXing.Common;
 
 namespace VereinMember.E2ETests;
 
@@ -37,6 +39,32 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile", new() { Timeout = 30_000 });
         var displayedQrText = await page.Locator(".membership-card-qr-text code").InnerTextAsync();
         Assert.StartsWith("VCN1.", displayedQrText);
+        var svgViewBox = await page.Locator(".membership-card-qr svg").GetAttributeAsync("viewBox");
+        Assert.False(string.IsNullOrWhiteSpace(svgViewBox));
+        // Decode the actual browser-rendered QR, including its centre label and CSS scaling,
+        // on desktop, mobile and in the print layout.
+        foreach (var layout in new[] { "desktop", "mobile", "print" })
+        {
+            await page.SetViewportSizeAsync(layout == "mobile" ? 375 : 1280, 900);
+            await page.EmulateMediaAsync(new() { Media = layout == "print" ? Media.Print : Media.Screen });
+            var screenshot = await page.Locator(".membership-card-qr").ScreenshotAsync();
+            var qrPixels = await page.EvaluateAsync<QrPixelData>(@"async png => {
+            const image = new Image();
+            image.src = 'data:image/png;base64,' + png;
+            await image.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            const context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0);
+            return { width: canvas.width, height: canvas.height,
+                rgba: Array.from(context.getImageData(0, 0, canvas.width, canvas.height).data) };
+        }", Convert.ToBase64String(screenshot));
+            var reader = new BarcodeReaderGeneric { Options = new DecodingOptions { TryHarder = true } };
+            var decoded = reader.Decode(qrPixels.Rgba, qrPixels.Width, qrPixels.Height, RGBLuminanceSource.BitmapFormat.RGBA32);
+            Assert.True(decoded != null, $"Could not decode the rendered QR in {layout} layout ({qrPixels.Width}x{qrPixels.Height}).");
+            Assert.Equal(displayedQrText, decoded!.Text);
+        }
         var verifierPath = Path.Combine(Path.GetTempPath(), $"card-verifier-{Guid.NewGuid():N}.html");
         try
         {
@@ -53,6 +81,13 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         {
             File.Delete(verifierPath);
         }
+    }
+
+    private sealed class QrPixelData
+    {
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public byte[] Rgba { get; set; } = [];
     }
 
     [Fact]

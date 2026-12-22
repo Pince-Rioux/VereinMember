@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.Extensions.Options;
 using VereinMember.Models;
 using VereinMember.Services;
@@ -29,7 +30,13 @@ public sealed class MembershipCardServiceTests
         card.IssuedAt.Should().Be(issuedAt);
         card.ExpiresAt.Should().Be(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
         card.CenterLabel.Should().Be("2026\nVCN");
-        card.QrSvg.Should().Contain("<svg");
+        var svg = XDocument.Parse(card.QrSvg).Root!;
+        svg.Name.LocalName.Should().Be("svg");
+        var viewBox = svg.Attribute("viewBox")?.Value.Split(' ');
+        viewBox.Should().NotBeNull();
+        viewBox.Should().HaveCount(4);
+        int.Parse(viewBox![2]).Should().BeGreaterThan(0);
+        int.Parse(viewBox[3]).Should().BeGreaterThan(0);
 
         var parts = card.QrPayload.Split('.');
         Assert.Equal("VCN1", parts[0]);
