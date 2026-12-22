@@ -1,0 +1,19 @@
+@page "/Membership/CardVerifier"
+@model VereinMember.Areas.Membership.Pages.CardVerifierModel
+@{
+    ViewData["Title"] = "Mitgliedsausweise prüfen";
+}
+
+<partial name="_MembershipNavPartial" />
+
+<h1>Mitgliedsausweise prüfen</h1>
+@if (!Model.IsConfigured)
+{
+    <div class="alert alert-warning">Der Kartensignaturschlüssel ist nicht eingerichtet. Offline-Ausweise können derzeit nicht erstellt oder geprüft werden.</div>
+}
+else
+{
+    <p>Laden Sie den eigenständigen Prüfer auf ein Gerät, bevor Sie offline prüfen müssen. Der Prüfer enthält nur den öffentlichen Schlüssel und kann ohne Internetverbindung geöffnet werden.</p>
+    <p>Scannen Sie den QR-Code mit einem QR-Scanner oder der Kamera im Prüfer. Die Mitgliedschaft wird anhand der Signatur und des aufgedruckten Ablaufdatums geprüft.</p>
+    <a asp-page-handler="Offline" class="btn btn-primary">Offline-Prüfer herunterladen</a>
+}

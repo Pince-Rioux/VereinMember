@@ -1,4 +1,6 @@
+using VereinMember.Models;
+
 namespace VereinMember.Services;
 
-/// <summary>Only the information needed to display a family member on a profile.</summary>
-public sealed record FamilyMemberSummary(int Id, string FirstName, string LastName);
+/// <summary>Profile display and active membership card details for a family member.</summary>
+public sealed record FamilyMemberSummary(int Id, string FirstName, string LastName, MemberStatus Status);

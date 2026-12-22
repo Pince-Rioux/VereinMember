@@ -70,6 +70,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<MembershipDbContext>(options =>
             options.UseSqlServer(connStr));
         services.Configure<MembershipUiOptions>(configuration.GetSection(MembershipUiOptions.SectionName));
+        services.Configure<MembershipCardOptions>(configuration.GetSection(MembershipCardOptions.SectionName));
 
         // Register Identity for the library-owned membership accounts.
         services.AddIdentityCore<MembershipUser>(options =>
@@ -98,6 +99,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IInvitationService, InvitationService>();
         services.AddScoped<IMemberAccountService, DefaultMemberAccountService>();
+        services.AddSingleton<IMembershipCardService, MembershipCardService>();
         // Mail transport for the module:
         //   File -> writes .eml files (development)
         //   Smtp -> sends through a mail server (production)

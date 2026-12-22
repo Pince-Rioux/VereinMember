@@ -1,20 +1,21 @@
 using System.ComponentModel.DataAnnotations;
 using FluentValidation;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
-using VereinMember.Extensions;
-using VereinMember.Models;
-using VereinMember.Services;
-using VereinMember.Areas.Membership.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using VereinMember.Areas.Membership.ViewModels;
+using VereinMember.Extensions;
+using VereinMember.Models;
+using VereinMember.Services;
 
 namespace VereinMember.Areas.Membership.Pages;
 
 [Authorize]
 [RequireMembershipEnabled]
 [ValidateAntiForgeryToken]
+[ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public class ProfileModel(
     IMemberService memberService,
     IFamilyGroupService familyGroupService,
@@ -22,11 +23,16 @@ public class ProfileModel(
     IInvitationService? invitationService = null,
     IMemberAccountService? accountService = null,
     IConfiguration? configuration = null,
-    ILogger<ProfileModel>? logger = null) : PageModel
+    ILogger<ProfileModel>? logger = null,
+    IMembershipCardService? membershipCardService = null) : PageModel
 {
     public Member? Member { get; set; }
 
     public IReadOnlyList<FamilyMemberSummary> FamilyMembers { get; private set; } = [];
+
+    public IReadOnlyList<MembershipCard> MembershipCards { get; private set; } = [];
+
+    public bool CardsUnavailable => membershipCardService?.IsConfigured != true;
 
     [BindProperty]
     public FamilyMemberInput NewFamilyMember { get; set; } = new();
@@ -274,6 +280,25 @@ public class ProfileModel(
         FamilyMembers = member.FamilyGroupId is int familyGroupId
             ? await familyGroupService.GetFamilyMembersAsync(familyGroupId)
             : [];
+
+        if (membershipCardService?.IsConfigured != true)
+        {
+            MembershipCards = [];
+            return;
+        }
+
+        var cardSubjects = new List<MembershipCardSubject>
+        {
+            new(member.Id, member.FirstName, member.LastName, member.Status)
+        };
+        cardSubjects.AddRange(FamilyMembers
+            .Where(familyMember => familyMember.Id != member.Id)
+            .Select(familyMember => new MembershipCardSubject(
+                familyMember.Id,
+                familyMember.FirstName,
+                familyMember.LastName,
+                familyMember.Status)));
+        MembershipCards = membershipCardService.CreateCards(cardSubjects);
     }
 
     public sealed class ProfileUpdateInputModel

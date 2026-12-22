@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using VereinMember.Areas.Membership.Pages;
 using VereinMember.Data.EntityConfigurations;
 using VereinMember.Extensions;
@@ -41,6 +43,15 @@ public sealed class ProfileAndMailConfigTests : IDisposable
 
     private static ClaimsPrincipal CreateUser(string email) =>
         new(new ClaimsIdentity([new Claim(ClaimTypes.Name, email)], "TestAuth"));
+
+    private static IMembershipCardService CreateCardService()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return new MembershipCardService(Options.Create(new MembershipCardOptions
+        {
+            SigningPrivateKey = Convert.ToBase64String(key.ExportPkcs8PrivateKey())
+        }));
+    }
 
     private static async Task<Member> SeedMemberAsync(MembershipDbContext context, string email = "profile.owner@example.com")
     {
@@ -368,7 +379,8 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         var model = new ProfileModel(
             memberService,
             scope.ServiceProvider.GetRequiredService<IFamilyGroupService>(),
-            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>(),
+            membershipCardService: CreateCardService())
         {
             PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } }
         };
@@ -380,6 +392,8 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         model.FamilyMembers.Should().NotContain(m => m.Id == former.Id);
         model.FamilyMembers.Should().Contain(m => m.Id == model.Member!.Id);
         model.FamilyMembers.Should().Contain(m => m.Id == model.Member!.GuardianMemberId);
+        model.MembershipCards.Select(card => card.MemberNumber)
+            .Should().BeEquivalentTo(new[] { member.Id, guardian.Id, child.Id });
     }
 
     [Fact]
