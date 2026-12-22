@@ -58,9 +58,15 @@
                             <strong>@card.MemberNumber</strong>
                             <span class="membership-card-validity">Gültig bis @validThrough.UtcDateTime.ToString("dd.MM.yyyy") UTC</span>
                         </div>
-                        <div class="membership-card-qr" aria-label="Offline prüfbarer QR-Code">
-                            @Html.Raw(card.QrSvg)
-                            <span class="membership-card-qr-mark">@card.CenterLabel</span>
+                        <div class="membership-card-code">
+                            <div class="membership-card-qr" aria-label="Offline prüfbarer QR-Code">
+                                @Html.Raw(card.QrSvg)
+                                <span class="membership-card-qr-mark">@card.CenterLabel</span>
+                            </div>
+                            <div class="membership-card-qr-text">
+                                <span class="membership-card-qr-text-label">QR Code Text</span>
+                                <code>@card.QrPayload</code>
+                            </div>
                         </div>
                     </div>
                 </article>

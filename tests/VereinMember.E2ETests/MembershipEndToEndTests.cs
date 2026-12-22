@@ -272,6 +272,8 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await Assertions.Expect(page.Locator(".membership-card")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".membership-card")).ToContainTextAsync("VCN");
         await Assertions.Expect(page.Locator(".membership-card-qr svg")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".membership-card-qr-text-label")).ToHaveTextAsync("QR Code Text");
+        await Assertions.Expect(page.Locator(".membership-card-qr-text code")).ToContainTextAsync("VCN1.");
         await Assertions.Expect(page.Locator(".membership-card-qr-mark"))
             .ToHaveCSSAsync("white-space", "pre-line");
         await Assertions.Expect(page.Locator(".membership-card-qr-mark"))
