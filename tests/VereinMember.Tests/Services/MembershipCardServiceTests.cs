@@ -9,7 +9,7 @@ namespace VereinMember.Tests.Services;
 public sealed class MembershipCardServiceTests
 {
     [Fact]
-    public void CreateCards_SignsActiveMembersAndCreatesOneYearCards()
+    public void CreateCards_SignsActiveMembersAndExpiresAtCalendarYearEnd()
     {
         using var signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var service = CreateService(signingKey);
@@ -27,9 +27,8 @@ public sealed class MembershipCardServiceTests
         card.MemberNumber.Should().Be(18);
         card.FullName.Should().Be("Lena Mitglied");
         card.IssuedAt.Should().Be(issuedAt);
-        card.ExpiresAt.Should().Be(
-            new DateTimeOffset(issuedAt.UtcDateTime.Date.AddYears(1).AddDays(1), TimeSpan.Zero));
-        card.CenterLabel.Should().Be("2027 VCN");
+        card.ExpiresAt.Should().Be(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        card.CenterLabel.Should().Be("2026\nVCN");
         card.QrSvg.Should().Contain("<svg");
 
         var parts = card.QrPayload.Split('.');
@@ -45,6 +44,23 @@ public sealed class MembershipCardServiceTests
             signature,
             HashAlgorithmName.SHA256,
             DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+    }
+
+    [Theory]
+    [InlineData(2026, 1, 1)]
+    [InlineData(2026, 12, 31)]
+    public void CreateCards_UsesCalendarYearForIssueDates(int year, int month, int day)
+    {
+        using var signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var service = CreateService(signingKey);
+        var issuedAt = new DateTimeOffset(year, month, day, 12, 0, 0, TimeSpan.Zero);
+
+        var card = Assert.Single(service.CreateCards(
+            [new MembershipCardSubject(18, "Lena", "Mitglied", MemberStatus.Active)],
+            issuedAt));
+
+        card.ExpiresAt.Should().Be(new DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        card.CenterLabel.Should().Be($"{year}\nVCN");
     }
 
     [Fact]

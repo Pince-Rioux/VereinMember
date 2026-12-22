@@ -92,7 +92,12 @@ public sealed class MembershipCardService : IMembershipCardService
         ECDsa key)
     {
         var expiresAt = new DateTimeOffset(
-            issuedAt.UtcDateTime.Date.AddYears(1).AddDays(1),
+            issuedAt.UtcDateTime.Year + 1,
+            1,
+            1,
+            0,
+            0,
+            0,
             TimeSpan.Zero);
         var fullName = $"{member.FirstName} {member.LastName}".Trim();
         var payload = new SignedMembershipCardPayload(
@@ -122,7 +127,7 @@ public sealed class MembershipCardService : IMembershipCardService
             fullName,
             issuedAt,
             expiresAt,
-            $"{expiresAt.AddTicks(-1).Year} VCN",
+            $"{expiresAt.Year - 1}\nVCN",
             token,
             qrSvg);
     }

@@ -225,7 +225,8 @@ a {
     font-size: 0.56rem;
     font-weight: 800;
     line-height: 1.1;
-    white-space: nowrap;
+    text-align: center;
+    white-space: pre-line;
     transform: translate(-50%, -50%);
 }
 

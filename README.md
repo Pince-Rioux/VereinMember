@@ -170,8 +170,9 @@ main applicant's payment mandate.
 
 Active members can print an individual card from their profile; family profiles
 show cards for each active family member. Each card includes the member's name
-and existing member number, a signed QR code, and an expiry one year after issue.
-The QR's center mark shows the valid-through year followed by `VCN`. The QR
+and existing member number, plus a signed QR code valid from January 1 through
+December 31 of its issue year. The QR's centered, two-line mark shows the
+valid-through year above `VCN`. The QR
 contains no contact, address, bank, or birth-date information.
 
 An Admin can download the standalone verifier from

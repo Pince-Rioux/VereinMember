@@ -272,6 +272,10 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await Assertions.Expect(page.Locator(".membership-card")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".membership-card")).ToContainTextAsync("VCN");
         await Assertions.Expect(page.Locator(".membership-card-qr svg")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".membership-card-qr-mark"))
+            .ToHaveCSSAsync("white-space", "pre-line");
+        await Assertions.Expect(page.Locator(".membership-card-qr-mark"))
+            .ToHaveCSSAsync("text-align", "center");
 
         await page.Locator("#Input_Phone").FillAsync("01234 567890");
         await page.Locator("#Input_City").FillAsync("Neue Teststadt");
