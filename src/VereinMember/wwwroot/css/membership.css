@@ -230,24 +230,6 @@ a {
     transform: translate(-50%, -50%);
 }
 
-.membership-card-qr-text {
-    display: grid;
-    gap: 0.15rem;
-    margin-top: 0.5rem;
-    font-size: 0.6rem;
-    line-height: 1.2;
-}
-
-.membership-card-qr-text-label {
-    font-weight: 700;
-}
-
-.membership-card-qr-text code {
-    display: block;
-    overflow-wrap: anywhere;
-    color: inherit;
-}
-
 .lead {
     font-size: 1.2rem;
 }
@@ -629,10 +611,6 @@ small {
 
     .membership-card-qr {
         width: 35mm;
-    }
-
-    .membership-card-qr-text {
-        font-size: 0.38rem;
     }
 
     .membership-card-details {

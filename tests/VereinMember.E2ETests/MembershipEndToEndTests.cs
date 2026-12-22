@@ -25,7 +25,7 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
     }
 
     [Fact]
-    public async Task CardTextFromProfile_ValidatesInOfflineVerifier()
+    public async Task CardQrFromProfile_ValidatesInOfflineVerifier()
     {
         var email = $"card-{Guid.NewGuid():N}@example.test";
         const string password = "TestPassword123";
@@ -37,8 +37,8 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_Password").FillAsync(password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile", new() { Timeout = 30_000 });
-        var displayedQrText = await page.Locator(".membership-card-qr-text code").InnerTextAsync();
-        Assert.StartsWith("VCN1.", displayedQrText);
+        await Assertions.Expect(page.Locator(".membership-card")).Not.ToContainTextAsync("QR Code Text");
+        string? decodedText = null;
         var svgViewBox = await page.Locator(".membership-card-qr svg").GetAttributeAsync("viewBox");
         Assert.False(string.IsNullOrWhiteSpace(svgViewBox));
         // Decode the actual browser-rendered QR, including its centre label and CSS scaling,
@@ -63,7 +63,11 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
             var reader = new BarcodeReaderGeneric { Options = new DecodingOptions { TryHarder = true } };
             var decoded = reader.Decode(qrPixels.Rgba, qrPixels.Width, qrPixels.Height, RGBLuminanceSource.BitmapFormat.RGBA32);
             Assert.True(decoded != null, $"Could not decode the rendered QR in {layout} layout ({qrPixels.Width}x{qrPixels.Height}).");
-            Assert.Equal(displayedQrText, decoded!.Text);
+            Assert.StartsWith("VCN1.", decoded!.Text);
+            if (decodedText is null)
+                decodedText = decoded.Text;
+            else
+                Assert.Equal(decodedText, decoded.Text);
         }
         var verifierPath = Path.Combine(Path.GetTempPath(), $"card-verifier-{Guid.NewGuid():N}.html");
         try
@@ -72,7 +76,8 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
             await using var verifierPage = await host.NewPageAsync();
             verifierPage.SetDefaultTimeout(30_000);
             await verifierPage.GotoAsync(new Uri(verifierPath).AbsoluteUri);
-            await verifierPage.Locator("#token").FillAsync(displayedQrText);
+            Assert.NotNull(decodedText);
+            await verifierPage.Locator("#token").FillAsync(decodedText);
             await verifierPage.GetByRole(AriaRole.Button, new() { Name = "Verify card" }).ClickAsync();
             await Assertions.Expect(verifierPage.Locator("#result"))
                 .ToContainTextAsync("VALID - Test Mitglied", new() { Timeout = 30_000 });
@@ -340,8 +345,7 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await Assertions.Expect(page.Locator(".membership-card")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".membership-card")).ToContainTextAsync("VCN");
         await Assertions.Expect(page.Locator(".membership-card-qr svg")).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator(".membership-card-qr-text-label")).ToHaveTextAsync("QR Code Text");
-        await Assertions.Expect(page.Locator(".membership-card-qr-text code")).ToContainTextAsync("VCN1.");
+        await Assertions.Expect(page.Locator(".membership-card")).Not.ToContainTextAsync("QR Code Text");
         await Assertions.Expect(page.Locator(".membership-card-qr-mark"))
             .ToHaveCSSAsync("white-space", "pre-line");
         await Assertions.Expect(page.Locator(".membership-card-qr-mark"))
