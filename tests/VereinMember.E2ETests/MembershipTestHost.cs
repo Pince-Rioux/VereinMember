@@ -235,6 +235,12 @@ public sealed class MembershipTestHost : IAsyncLifetime
 
     }
 
+    public async Task<string> CreateOfflineVerifierHtmlAsync()
+    {
+        await using var scope = _app!.Services.CreateAsyncScope();
+        return scope.ServiceProvider.GetRequiredService<IMembershipCardService>().CreateOfflineVerifierHtml();
+    }
+
     public async Task<string> CreateCardTokenAsync(DateTimeOffset? issuedAt = null)
     {
         await using var scope = _app!.Services.CreateAsyncScope();

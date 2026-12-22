@@ -23,6 +23,39 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
     }
 
     [Fact]
+    public async Task CardTextFromProfile_ValidatesInOfflineVerifier()
+    {
+        var email = $"card-{Guid.NewGuid():N}@example.test";
+        const string password = "TestPassword123";
+        await host.CreateMemberAccountAsync(email, password);
+        await using var page = await host.NewPageAsync();
+        page.SetDefaultTimeout(30_000);
+        await page.GotoAsync("/Membership/Login");
+        await page.Locator("#Input_Email").FillAsync(email);
+        await page.Locator("#Input_Password").FillAsync(password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile", new() { Timeout = 30_000 });
+        var displayedQrText = await page.Locator(".membership-card-qr-text code").InnerTextAsync();
+        Assert.StartsWith("VCN1.", displayedQrText);
+        var verifierPath = Path.Combine(Path.GetTempPath(), $"card-verifier-{Guid.NewGuid():N}.html");
+        try
+        {
+            await File.WriteAllTextAsync(verifierPath, await host.CreateOfflineVerifierHtmlAsync());
+            await using var verifierPage = await host.NewPageAsync();
+            verifierPage.SetDefaultTimeout(30_000);
+            await verifierPage.GotoAsync(new Uri(verifierPath).AbsoluteUri);
+            await verifierPage.Locator("#token").FillAsync(displayedQrText);
+            await verifierPage.GetByRole(AriaRole.Button, new() { Name = "Verify card" }).ClickAsync();
+            await Assertions.Expect(verifierPage.Locator("#result"))
+                .ToContainTextAsync("VALID - Test Mitglied", new() { Timeout = 30_000 });
+        }
+        finally
+        {
+            File.Delete(verifierPath);
+        }
+    }
+
+    [Fact]
     public async Task Profile_RequiresAuthentication()
     {
         await using var page = await host.NewPageAsync();
