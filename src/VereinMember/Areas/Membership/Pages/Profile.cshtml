@@ -167,7 +167,15 @@
                     {
                         <li class="list-group-item">
                             <span>
-                                @familyMember.FirstName @familyMember.LastName
+                                @if (string.IsNullOrWhiteSpace(familyMember.FirstName) &&
+                                    string.IsNullOrWhiteSpace(familyMember.LastName))
+                                {
+                                    <span>Privates Mitglied</span>
+                                }
+                                else
+                                {
+                                    <span>@($"{familyMember.FirstName} {familyMember.LastName}".Trim())</span>
+                                }
                                 @if (familyMember.Id == Model.Member.Id)
                                 {
                                     <span class="badge bg-secondary ms-2">Sie</span>
@@ -215,6 +223,37 @@
         <label asp-for="Input.Notes" class="form-label">Notizen</label>
         <textarea asp-for="Input.Notes" class="form-control" rows="3"></textarea>
         <span asp-validation-for="Input.Notes" class="text-danger"></span>
+    </div>
+
+    <div class="col-12 mt-3">
+        <h5 class="border-bottom pb-2">Sichtbarkeit meiner Profildaten</h5>
+        <p class="text-muted">
+            Diese Einstellungen steuern nur, wer die jeweilige Information sehen kann.
+            Sie erlauben weder eine Kontaktaufnahme noch die Nutzung eines Bildes.
+            Zahlungsdaten und Verwaltungsinformationen bleiben privat.
+        </p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Profilfeld</th>
+                        <th scope="col">Sichtbar für</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><th scope="row">Vorname</th><td><select asp-for="Input.FirstNameVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">Nachname</th><td><select asp-for="Input.LastNameVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">E-Mail</th><td><select asp-for="Input.EmailVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">Telefon</th><td><select asp-for="Input.PhoneVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">Geburtsdatum</th><td><select asp-for="Input.BirthDateVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">Straße</th><td><select asp-for="Input.StreetVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">PLZ</th><td><select asp-for="Input.ZipCodeVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">Ort</th><td><select asp-for="Input.CityVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">Land</th><td><select asp-for="Input.CountryVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                    <tr><th scope="row">Notizen</th><td><select asp-for="Input.NotesVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select></td></tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 
     @if (Model.Member.Department != null)

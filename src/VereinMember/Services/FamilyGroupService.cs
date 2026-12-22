@@ -30,7 +30,14 @@ public class FamilyGroupService(MembershipDbContext context, IAuditService audit
             .Where(m => m.FamilyGroupId == familyGroupId && m.Status != MemberStatus.Former)
             .OrderBy(m => m.LastName)
             .ThenBy(m => m.FirstName)
-            .Select(m => new FamilyMemberSummary(m.Id, m.FirstName, m.LastName, m.Status))
+            .Select(m => new FamilyMemberSummary(
+                m.Id,
+                m.FirstName,
+                m.LastName,
+                m.Status,
+                m.DepartmentId,
+                m.FirstNameVisibility,
+                m.LastNameVisibility))
             .ToListAsync();
     }
 

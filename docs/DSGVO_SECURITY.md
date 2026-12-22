@@ -163,6 +163,9 @@ The audit log is **append-only** (no DELETE of audit rows), except for redacting
 - IBAN masked in all UI views (Viewer role sees only last 4 digits)
 - Search does not index `Notes` field
 - Export formats exclude fields the requesting role cannot see
+- Personal profile fields (name, email, phone, birth date, address, notes) default to **Only me**. Members can change each field to Everyone, My teams, Trainers, or Only me; non-staff profile reads and searches enforce these choices.
+- In this module, **My teams** uses the member's `Department` assignment, and **Trainers** maps to the existing read-only `Viewer` role (the `Trainer` role is also recognized).
+- Payment and administrative data remain unavailable to non-staff profile views. Profile visibility is not consent to contact a member or use their image; existing privacy and SEPA consent records are not changed by visibility updates.
 
 ---
 

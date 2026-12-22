@@ -148,6 +148,7 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_Password").FillAsync(newPassword);
         await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile");
+        await Assertions.Expect(page.Locator("#Input_FirstNameVisibility")).ToHaveValueAsync("OnlyMe");
 
         await page.GotoAsync(resetLink);
         await page.Locator("#Input_Password").FillAsync("AnotherPassword789");
@@ -208,7 +209,8 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
 
         await Assertions.Expect(page.Locator(".alert-success"))
             .ToContainTextAsync("Familienmitglied wurde hinzugefügt");
-        await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Alex Mitglied");
+        await Assertions.Expect(page.Locator("main")).ToContainTextAsync("Privates Mitglied");
+        await Assertions.Expect(page.Locator("main")).Not.ToContainTextAsync("Alex Mitglied");
         await host.WaitForInvitationLinkAsync(newMemberEmail);
     }
 

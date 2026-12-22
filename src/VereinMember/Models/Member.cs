@@ -14,26 +14,43 @@ public class Member
     [Display(Name = "Nachname")]
     public string LastName { get; set; } = string.Empty;
 
+    public ProfileFieldVisibility FirstNameVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+    public ProfileFieldVisibility LastNameVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
     [Display(Name = "E-Mail")]
     public string Email { get; set; } = string.Empty;
+
+    public ProfileFieldVisibility EmailVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
     [Display(Name = "Telefon")]
     public string? Phone { get; set; }
 
+    public ProfileFieldVisibility PhoneVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
     [Display(Name = "Geburtsdatum")]
     public DateTime BirthDate { get; set; }
+
+    public ProfileFieldVisibility BirthDateVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
     [Display(Name = "Straße")]
     public string? Street { get; set; }
 
+    public ProfileFieldVisibility StreetVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
     [Display(Name = "Ort")]
     public string? City { get; set; }
+
+    public ProfileFieldVisibility CityVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
     [Display(Name = "PLZ")]
     public string? ZipCode { get; set; }
 
+    public ProfileFieldVisibility ZipCodeVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
     [Display(Name = "Land")]
     public string? Country { get; set; }
+
+    public ProfileFieldVisibility CountryVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
     public string? BankIban { get; set; }
     public string? BankBic { get; set; }
@@ -72,6 +89,8 @@ public class Member
 
     [Display(Name = "Notizen")]
     public string? Notes { get; set; }
+
+    public ProfileFieldVisibility NotesVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

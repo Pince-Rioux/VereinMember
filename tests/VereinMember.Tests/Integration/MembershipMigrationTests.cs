@@ -8,6 +8,7 @@ public sealed class MembershipMigrationTests
     private const string PrivacyMigration = "20261031130948_AddPrivacyConsent";
     private const string GuardianMigration = "20261117183000_AddNonMemberGuardianFields";
     private const string RegistrationMigration = "20261118195432_AddRegistrationConsents";
+    private const string ProfileVisibilityMigration = "20261222232430_AddMemberProfileVisibility";
 
     [Fact]
     public void GuardianMigrationHasTheHistoricalTargetModel()
@@ -53,6 +54,42 @@ public sealed class MembershipMigrationTests
         var rollback = migrator.GenerateScript(RegistrationMigration, PrivacyMigration);
         Assert.Contains("ALTER COLUMN [PrivacyConsentIp] nvarchar(max) NULL", rollback);
         Assert.Contains("DROP COLUMN [GuardianEmail]", rollback);
+    }
+
+    [Fact]
+    public void ProfileVisibilityMigrationDefaultsExistingAndNewMembersToOnlyMe()
+    {
+        using var context = CreateContext();
+        var assembly = context.GetService<IMigrationsAssembly>();
+        var migration = assembly.CreateMigration(assembly.Migrations[ProfileVisibilityMigration],
+            context.Database.ProviderName!);
+        var member = migration.TargetModel.FindEntityType(typeof(Member).FullName!);
+        Assert.NotNull(member);
+
+        foreach (var propertyName in new[]
+        {
+            nameof(Member.FirstNameVisibility),
+            nameof(Member.LastNameVisibility),
+            nameof(Member.EmailVisibility),
+            nameof(Member.PhoneVisibility),
+            nameof(Member.BirthDateVisibility),
+            nameof(Member.StreetVisibility),
+            nameof(Member.ZipCodeVisibility),
+            nameof(Member.CityVisibility),
+            nameof(Member.CountryVisibility),
+            nameof(Member.NotesVisibility)
+        })
+        {
+            var property = member.FindProperty(propertyName);
+            Assert.NotNull(property);
+            Assert.False(property.IsNullable);
+            Assert.Equal("OnlyMe", property.GetDefaultValue());
+            Assert.Equal("nvarchar(20)", property.GetColumnType());
+        }
+
+        var migrator = context.GetService<IMigrator>();
+        var upgrade = migrator.GenerateScript(RegistrationMigration, ProfileVisibilityMigration);
+        Assert.Contains("ADD [FirstNameVisibility] nvarchar(20) NOT NULL DEFAULT N'OnlyMe'", upgrade);
     }
 
     private static MembershipDbContext CreateContext() => new(
