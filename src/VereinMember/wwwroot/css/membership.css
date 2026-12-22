@@ -198,18 +198,13 @@ a {
     font-size: 0.78rem;
 }
 
-.membership-card-code {
-    flex: none;
-    width: 9rem;
-}
-
 .membership-card-qr {
     position: relative;
+    flex: none;
     width: 7.5rem;
     aspect-ratio: 1;
     padding: 0.25rem;
     background: #fff;
-    margin-inline: auto;
 }
 
 .membership-card-qr svg {
@@ -238,18 +233,17 @@ a {
 .membership-card-qr-text {
     display: grid;
     gap: 0.15rem;
-    margin-top: 0.25rem;
-    font-size: 0.42rem;
-    line-height: 1.15;
-    text-align: center;
+    margin-top: 0.5rem;
+    font-size: 0.6rem;
+    line-height: 1.2;
 }
 
 .membership-card-qr-text-label {
-    font-size: 0.62rem;
     font-weight: 700;
 }
 
 .membership-card-qr-text code {
+    display: block;
     overflow-wrap: anywhere;
     color: inherit;
 }
@@ -637,8 +631,8 @@ small {
         width: 27mm;
     }
 
-    .membership-card-code {
-        width: 32mm;
+    .membership-card-qr-text {
+        font-size: 0.38rem;
     }
 
     .membership-card-details {
