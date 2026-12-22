@@ -73,6 +73,12 @@ public sealed class PageInputModelBindingTests : IDisposable
                 $"{inputType.Name} must not allow overposting server-owned audit/status/consent fields");
         }
 
+        typeof(ProfileModel.ProfileUpdateInputModel).GetProperties()
+            .Where(property => property.Name.EndsWith("Visibility", StringComparison.Ordinal))
+            .Should().HaveCount(10);
+        typeof(RegisterModel.RegisterInputModel).GetProperties()
+            .Should().NotContain(property => property.Name.EndsWith("Visibility", StringComparison.Ordinal));
+
         // Public registration must also block admin-only assignments
         var registerProps = typeof(RegisterModel.RegisterInputModel).GetProperties().Select(p => p.Name).ToHashSet();
         registerProps.Should().NotContain([

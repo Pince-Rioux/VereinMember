@@ -30,12 +30,23 @@ public class DetailsModel(
 
     public Member? Member { get; set; }
 
+    public bool CanSeeAdministrativeDetails => MemberProfileVisibilityService.IsAdministrativeStaff(User);
+
     public async Task<IActionResult> OnGetAsync(int id)
     {
         Member = await memberService.GetByIdAsync(id);
         if (Member == null)
         {
             return NotFound();
+        }
+
+        if (!CanSeeAdministrativeDetails)
+        {
+            var viewerEmail = User.Identity?.Name;
+            var viewer = string.IsNullOrWhiteSpace(viewerEmail)
+                ? null
+                : await memberService.GetByEmailAsync(viewerEmail);
+            MemberProfileVisibilityService.RedactForViewer(Member, viewer, User);
         }
 
         return Page();

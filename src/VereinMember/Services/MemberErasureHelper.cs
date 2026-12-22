@@ -39,6 +39,16 @@ internal static class MemberErasureHelper
         member.LastName = "[erased]";
         member.Email = $"[erased-{member.Id}]@verein.de";
         member.Phone = null;
+        member.FirstNameVisibility = ProfileFieldVisibility.OnlyMe;
+        member.LastNameVisibility = ProfileFieldVisibility.OnlyMe;
+        member.EmailVisibility = ProfileFieldVisibility.OnlyMe;
+        member.PhoneVisibility = ProfileFieldVisibility.OnlyMe;
+        member.BirthDateVisibility = ProfileFieldVisibility.OnlyMe;
+        member.StreetVisibility = ProfileFieldVisibility.OnlyMe;
+        member.ZipCodeVisibility = ProfileFieldVisibility.OnlyMe;
+        member.CityVisibility = ProfileFieldVisibility.OnlyMe;
+        member.CountryVisibility = ProfileFieldVisibility.OnlyMe;
+        member.NotesVisibility = ProfileFieldVisibility.OnlyMe;
         member.BirthDate = DateTime.MinValue;
         member.Street = null;
         member.City = null;

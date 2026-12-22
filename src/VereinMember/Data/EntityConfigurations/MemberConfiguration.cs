@@ -24,6 +24,17 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
             .IsRequired()
             .HasMaxLength(200);
 
+        ConfigureVisibility(builder.Property(m => m.FirstNameVisibility));
+        ConfigureVisibility(builder.Property(m => m.LastNameVisibility));
+        ConfigureVisibility(builder.Property(m => m.EmailVisibility));
+        ConfigureVisibility(builder.Property(m => m.PhoneVisibility));
+        ConfigureVisibility(builder.Property(m => m.BirthDateVisibility));
+        ConfigureVisibility(builder.Property(m => m.StreetVisibility));
+        ConfigureVisibility(builder.Property(m => m.ZipCodeVisibility));
+        ConfigureVisibility(builder.Property(m => m.CityVisibility));
+        ConfigureVisibility(builder.Property(m => m.CountryVisibility));
+        ConfigureVisibility(builder.Property(m => m.NotesVisibility));
+
         builder.HasIndex(m => m.Email)
             .IsUnique()
             .HasFilter("[Email] IS NOT NULL");
@@ -128,5 +139,14 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(m => m.FamilyGroupId);
+    }
+
+    private static void ConfigureVisibility(PropertyBuilder<ProfileFieldVisibility> property)
+    {
+        property
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(ProfileFieldVisibility.OnlyMe)
+            .IsRequired();
     }
 }

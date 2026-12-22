@@ -35,6 +35,7 @@
 | KR 2.6 | Encryption at rest (SQL Server TDE or column-level) | Documented and verified | ✅ IBAN/BIC use AES-256-GCM with a required, externally configured persistent key; SQL Server TDE remains host-managed. |
 | KR 2.7 | Audit log for all member data mutations | Every create/update/delete logged with timestamp, user, field diff | ✅ Done |
 | KR 2.8 | Guardian relationship data handled per DSGVO Art. 32 | Guardian links are audited; family group data protected by same retention policy | ✅ Done |
+| KR 2.9 | Member-controlled profile visibility | Each personal profile field can be shown to everyone, the member's team, trainers, or only the member; defaults are private and non-admin views enforce the choice | ✅ Implemented with secure defaults, audited updates, and role/team-aware filtering. Admin and Editor workflows remain available; visibility does not grant contact or image-use consent. |
 
 ## Objective 3: Architecture enables future extraction or independent deployment
 

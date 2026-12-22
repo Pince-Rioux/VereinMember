@@ -6,7 +6,7 @@
 |---|---|
 | **Admin** | Vorstand / board member with full access |
 | **Editor** | Schriftführer / treasurer who manages member data |
-| **Viewer** | Limited read-only access (e.g. trainer who needs contact info) |
+| **Viewer** | Limited read-only access (e.g. trainer); profile fields are shown only when the member allows trainer visibility |
 | **Member** | Verein member who views/edits their own profile (Phase 5) |
 | **System** | Automated processes (SEPA export, statistics) |
 
@@ -261,7 +261,10 @@
 | MembershipFeeId | int (FK) | yes | dues calculation | until erasure |
 | **GuardianMemberId** | **int (FK → Member)** | **conditional** | **Youth guardian link (only if FeeCategory Youth)** | **until dependent erasure** |
 | **FamilyGroupId** | **int (FK → FamilyGroup)** | **conditional** | **Family grouping (only if FeeCategory Family)** | **until group erasure** |
+
+Profile visibility applies independently to first name, last name, email, phone, birth date, street, postal code, city, country, and notes. “My teams” currently means members sharing the same `Department`; “Trainers” means the existing read-only `Viewer` role (or an explicit `Trainer` role). Admin and Editor access for member-management workflows is unchanged. Payment and administrative fields are not exposed by member-facing profile views. Visibility does not authorize contact or image use, and does not change privacy or SEPA consent.
 | Notes | nvarchar(max) | no | internal notes | until erasure |
+| Profile field visibility | 10 enum columns | yes | member-controlled visibility for personal profile fields; all default to OnlyMe | with member record |
 | CreatedAt | datetime2 | auto | audit | permanent |
 | UpdatedAt | datetime2 | auto | audit | permanent |
 | CreatedBy | nvarchar(100) | auto | audit | permanent |

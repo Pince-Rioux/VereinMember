@@ -18,42 +18,51 @@
 }
 
 <form method="get" class="row g-3 mb-3">
-    <div class="col-md-3">
+    <div class="col-md-@(Model.CanManageMemberData ? 3 : 9)">
         <input asp-for="SearchTerm" class="form-control" placeholder="Suchen..." />
     </div>
-    <div class="col-md-2">
-        <select asp-for="Status" class="form-select" asp-items="Model.StatusOptions">
-            <option value="">Alle Status</option>
-        </select>
-    </div>
-    <div class="col-md-2">
-        <select asp-for="DepartmentId" class="form-select" asp-items="Model.DepartmentOptions">
-            <option value="">Alle Abteilungen</option>
-        </select>
-    </div>
-    <div class="col-md-2">
-        <select asp-for="FeeCategory" class="form-select" asp-items="Model.FeeCategoryOptions">
-            <option value="">Alle Beiträge</option>
-        </select>
-    </div>
+    @if (Model.CanManageMemberData)
+    {
+        <div class="col-md-2">
+            <select asp-for="Status" class="form-select" asp-items="Model.StatusOptions">
+                <option value="">Alle Status</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select asp-for="DepartmentId" class="form-select" asp-items="Model.DepartmentOptions">
+                <option value="">Alle Abteilungen</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select asp-for="FeeCategory" class="form-select" asp-items="Model.FeeCategoryOptions">
+                <option value="">Alle Beiträge</option>
+            </select>
+        </div>
+    }
     <div class="col-md-3">
         <button type="submit" class="btn btn-primary w-100">Suchen</button>
     </div>
 </form>
 
-<p>
-    <a asp-page="Create" class="btn btn-success">Neues Mitglied</a>
-</p>
+@if (Model.CanManageMemberData)
+{
+    <p>
+        <a asp-page="Create" class="btn btn-success">Neues Mitglied</a>
+    </p>
+}
 
 <table class="table table-striped">
     <thead>
         <tr>
             <th>Name</th>
             <th>E-Mail</th>
-            <th>Beitragsgruppe</th>
-            <th>Status</th>
-            <th>Abteilung</th>
-            <th>Beigetreten</th>
+            @if (Model.CanManageMemberData)
+            {
+                <th>Beitragsgruppe</th>
+                <th>Status</th>
+                <th>Abteilung</th>
+                <th>Beigetreten</th>
+            }
             <th></th>
         </tr>
     </thead>
@@ -61,16 +70,22 @@
         @foreach (var member in Model.Members)
         {
             <tr>
-                <td>@member.LastName, @member.FirstName</td>
-                <td>@member.Email</td>
-                <td>@(member.MembershipFee != null ? $"{member.MembershipFee.Name} ({MembershipDisplay.GetGermanFeeCategory(member.MembershipFee.Category)})" : "-")</td>
-                <td>@MembershipDisplay.GetGermanStatus(member.Status)</td>
-                <td>@member.Department?.Name</td>
-                <td>@member.JoinedAt.ToShortDateString()</td>
+                <td>@($"{member.LastName} {member.FirstName}".Trim())</td>
+                <td>@(string.IsNullOrEmpty(member.Email) ? "-" : member.Email)</td>
+                @if (Model.CanManageMemberData)
+                {
+                    <td>@(member.MembershipFee != null ? $"{member.MembershipFee.Name} ({MembershipDisplay.GetGermanFeeCategory(member.MembershipFee.Category)})" : "-")</td>
+                    <td>@MembershipDisplay.GetGermanStatus(member.Status)</td>
+                    <td>@member.Department?.Name</td>
+                    <td>@member.JoinedAt.ToShortDateString()</td>
+                }
                 <td>
                     <a asp-page="Details" asp-route-id="@member.Id" class="btn btn-sm btn-info">Details</a>
-                    <a asp-page="Edit" asp-route-id="@member.Id" class="btn btn-sm btn-warning">Bearbeiten</a>
-                    <a asp-page="Delete" asp-route-id="@member.Id" class="btn btn-sm btn-danger">Löschen</a>
+                    @if (Model.CanManageMemberData)
+                    {
+                        <a asp-page="Edit" asp-route-id="@member.Id" class="btn btn-sm btn-warning">Bearbeiten</a>
+                        <a asp-page="Delete" asp-route-id="@member.Id" class="btn btn-sm btn-danger">Löschen</a>
+                    }
                 </td>
             </tr>
         }
@@ -84,7 +99,10 @@
             @for (var i = 1; i <= Model.TotalPages; i++)
             {
                 <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
-                    <a asp-page="Index" asp-route-currentpage="@i" asp-route-searchTerm="@Model.SearchTerm" asp-route-status="@Model.StatusFilter" asp-route-departmentId="@Model.DepartmentIdFilter" asp-route-feeCategory="@Model.FeeCategory" class="page-link">@i</a>
+                    <a asp-page="Index" asp-route-currentpage="@i" asp-route-searchTerm="@Model.SearchTerm"
+                       asp-route-status="@(Model.CanManageMemberData ? Model.StatusFilter : null)"
+                       asp-route-departmentId="@(Model.CanManageMemberData ? Model.DepartmentIdFilter : null)"
+                       asp-route-feeCategory="@(Model.CanManageMemberData ? Model.FeeCategory : null)" class="page-link">@i</a>
                 </li>
             }
         </ul>

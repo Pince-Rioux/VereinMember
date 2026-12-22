@@ -41,8 +41,13 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         _provider.Dispose();
     }
 
-    private static ClaimsPrincipal CreateUser(string email) =>
-        new(new ClaimsIdentity([new Claim(ClaimTypes.Name, email)], "TestAuth"));
+    private static ClaimsPrincipal CreateUser(string email, string? role = null)
+    {
+        var claims = new List<Claim> { new(ClaimTypes.Name, email) };
+        if (role != null)
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
+    }
 
     private static IMembershipCardService CreateCardService()
     {
@@ -175,6 +180,52 @@ public sealed class ProfileAndMailConfigTests : IDisposable
 
         var saved = await context.Members.AsNoTracking().SingleAsync(m => m.Id == member.Id);
         saved.BankIban.Should().Be("DE89370400440532013000");
+    }
+
+    [Fact]
+    public async Task ProfilePage_OnPost_UpdatesVisibilityWithoutChangingConsentChoices()
+    {
+        using var scope = _provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
+        var member = await SeedMemberAsync(context, "visibility.owner@example.com");
+        var consentedAt = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        member.PrivacyConsentedAt = consentedAt;
+        member.PrivacyConsentTextVersion = "membership-v1";
+        member.PrivacyConsentIp = "192.0.2.10";
+        member.SepaMandateConsentedAt = consentedAt;
+        member.SepaMandateTextVersion = "sepa-v1";
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var input = ProfileModel.ProfileUpdateInputModel.FromMember(member);
+        input.FirstNameVisibility = ProfileFieldVisibility.Everyone;
+        input.EmailVisibility = ProfileFieldVisibility.Trainers;
+        input.PhoneVisibility = ProfileFieldVisibility.MyTeams;
+
+        var model = new ProfileModel(
+            memberService,
+            Mock.Of<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
+        {
+            PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } },
+            TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(
+                new DefaultHttpContext(),
+                new Mock<Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataProvider>().Object),
+            Input = input
+        };
+
+        (await model.OnPostAsync()).Should().BeOfType<RedirectToPageResult>();
+
+        var saved = await context.Members.AsNoTracking().SingleAsync(m => m.Id == member.Id);
+        saved.FirstNameVisibility.Should().Be(ProfileFieldVisibility.Everyone);
+        saved.EmailVisibility.Should().Be(ProfileFieldVisibility.Trainers);
+        saved.PhoneVisibility.Should().Be(ProfileFieldVisibility.MyTeams);
+        saved.PrivacyConsentedAt.Should().Be(consentedAt);
+        saved.PrivacyConsentTextVersion.Should().Be("membership-v1");
+        saved.PrivacyConsentIp.Should().Be("192.0.2.10");
+        saved.SepaMandateConsentedAt.Should().Be(consentedAt);
+        saved.SepaMandateTextVersion.Should().Be("sepa-v1");
     }
 
     [Fact]
@@ -328,6 +379,8 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         {
             FirstName = "Mara",
             LastName = "Alt",
+            FirstNameVisibility = ProfileFieldVisibility.Everyone,
+            LastNameVisibility = ProfileFieldVisibility.Everyone,
             Email = "family.guardian@example.com",
             BirthDate = new DateTime(1990, 3, 3),
             JoinedAt = DateTime.UtcNow.AddYears(-1),
@@ -342,6 +395,8 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         {
             FirstName = "Mia",
             LastName = "Alt",
+            FirstNameVisibility = ProfileFieldVisibility.Everyone,
+            LastNameVisibility = ProfileFieldVisibility.Everyone,
             Email = "family.child@example.com",
             BirthDate = new DateTime(2014, 5, 5),
             JoinedAt = DateTime.UtcNow.AddYears(-1),
@@ -501,6 +556,13 @@ public sealed class ProfileAndMailConfigTests : IDisposable
 
         var indexModel = new VereinMember.Areas.Membership.Pages.Members.IndexModel(memberService, context)
         {
+            PageContext = new PageContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = CreateUser("admin@example.com", "Admin")
+                }
+            },
             Status = "Active",
             DepartmentId = dept.Id,
             FeeCategory = "Youth"
