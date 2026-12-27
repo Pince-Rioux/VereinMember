@@ -75,7 +75,7 @@ public sealed class PageInputModelBindingTests : IDisposable
 
         typeof(ProfileModel.ProfileUpdateInputModel).GetProperties()
             .Where(property => property.Name.EndsWith("Visibility", StringComparison.Ordinal))
-            .Should().HaveCount(10);
+            .Should().HaveCount(8);
         typeof(RegisterModel.RegisterInputModel).GetProperties()
             .Should().NotContain(property => property.Name.EndsWith("Visibility", StringComparison.Ordinal));
 

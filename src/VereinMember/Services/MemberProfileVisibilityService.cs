@@ -42,10 +42,6 @@ public static class MemberProfileVisibilityService
             return;
         }
 
-        if (!CanView(target.FirstNameVisibility, target, viewer, user))
-            target.FirstName = string.Empty;
-        if (!CanView(target.LastNameVisibility, target, viewer, user))
-            target.LastName = string.Empty;
         if (!CanView(target.EmailVisibility, target, viewer, user))
             target.Email = string.Empty;
         if (!CanView(target.PhoneVisibility, target, viewer, user))

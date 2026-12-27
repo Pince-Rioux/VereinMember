@@ -371,13 +371,6 @@ namespace VereinMember.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("FirstNameVisibility")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("OnlyMe");
-
                     b.Property<string>("GuardianEmail")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -404,13 +397,6 @@ namespace VereinMember.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("LastNameVisibility")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("OnlyMe");
 
                     b.Property<DateTime?>("LeftAt")
                         .HasColumnType("datetime2");

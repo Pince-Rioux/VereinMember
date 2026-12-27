@@ -68,8 +68,6 @@ public sealed class MembershipMigrationTests
 
         foreach (var propertyName in new[]
         {
-            nameof(Member.FirstNameVisibility),
-            nameof(Member.LastNameVisibility),
             nameof(Member.EmailVisibility),
             nameof(Member.PhoneVisibility),
             nameof(Member.BirthDateVisibility),
@@ -89,7 +87,7 @@ public sealed class MembershipMigrationTests
 
         var migrator = context.GetService<IMigrator>();
         var upgrade = migrator.GenerateScript(RegistrationMigration, ProfileVisibilityMigration);
-        Assert.Contains("ADD [FirstNameVisibility] nvarchar(20) NOT NULL DEFAULT N'OnlyMe'", upgrade);
+        Assert.Contains("ADD [EmailVisibility] nvarchar(20) NOT NULL DEFAULT N'OnlyMe'", upgrade);
     }
 
     private static MembershipDbContext CreateContext() => new(

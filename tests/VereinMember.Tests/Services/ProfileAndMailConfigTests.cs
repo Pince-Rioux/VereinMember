@@ -199,8 +199,7 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         context.ChangeTracker.Clear();
 
         var input = ProfileModel.ProfileUpdateInputModel.FromMember(member);
-        input.FirstNameVisibility = ProfileFieldVisibility.Everyone;
-        input.EmailVisibility = ProfileFieldVisibility.Trainers;
+        input.EmailVisibility = ProfileFieldVisibility.Everyone;
         input.PhoneVisibility = ProfileFieldVisibility.MyTeams;
 
         var model = new ProfileModel(
@@ -218,8 +217,7 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         (await model.OnPostAsync()).Should().BeOfType<RedirectToPageResult>();
 
         var saved = await context.Members.AsNoTracking().SingleAsync(m => m.Id == member.Id);
-        saved.FirstNameVisibility.Should().Be(ProfileFieldVisibility.Everyone);
-        saved.EmailVisibility.Should().Be(ProfileFieldVisibility.Trainers);
+        saved.EmailVisibility.Should().Be(ProfileFieldVisibility.Everyone);
         saved.PhoneVisibility.Should().Be(ProfileFieldVisibility.MyTeams);
         saved.PrivacyConsentedAt.Should().Be(consentedAt);
         saved.PrivacyConsentTextVersion.Should().Be("membership-v1");
@@ -379,8 +377,6 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         {
             FirstName = "Mara",
             LastName = "Alt",
-            FirstNameVisibility = ProfileFieldVisibility.Everyone,
-            LastNameVisibility = ProfileFieldVisibility.Everyone,
             Email = "family.guardian@example.com",
             BirthDate = new DateTime(1990, 3, 3),
             JoinedAt = DateTime.UtcNow.AddYears(-1),
@@ -395,8 +391,6 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         {
             FirstName = "Mia",
             LastName = "Alt",
-            FirstNameVisibility = ProfileFieldVisibility.Everyone,
-            LastNameVisibility = ProfileFieldVisibility.Everyone,
             Email = "family.child@example.com",
             BirthDate = new DateTime(2014, 5, 5),
             JoinedAt = DateTime.UtcNow.AddYears(-1),

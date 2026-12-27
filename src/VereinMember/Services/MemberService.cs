@@ -81,47 +81,18 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         IQueryable<Member> query = context.Members.AsNoTracking();
         var term = searchTerm?.Trim().ToLowerInvariant();
 
-        query = query.Where(m =>
-            m.FirstNameVisibility == ProfileFieldVisibility.Everyone ||
-            m.LastNameVisibility == ProfileFieldVisibility.Everyone ||
-            m.EmailVisibility == ProfileFieldVisibility.Everyone ||
-            (isTrainer &&
-                (m.FirstNameVisibility == ProfileFieldVisibility.Trainers ||
-                 m.LastNameVisibility == ProfileFieldVisibility.Trainers ||
-                 m.EmailVisibility == ProfileFieldVisibility.Trainers)) ||
-            (viewerDepartmentId.HasValue && m.DepartmentId == viewerDepartmentId.Value &&
-                (m.FirstNameVisibility == ProfileFieldVisibility.MyTeams ||
-                 m.LastNameVisibility == ProfileFieldVisibility.MyTeams ||
-                 m.EmailVisibility == ProfileFieldVisibility.MyTeams)) ||
-            (viewerEmail != null && m.Email == viewerEmail &&
-                (m.FirstNameVisibility == ProfileFieldVisibility.OnlyMe ||
-                 m.LastNameVisibility == ProfileFieldVisibility.OnlyMe ||
-                 m.EmailVisibility == ProfileFieldVisibility.OnlyMe)));
-
         if (!string.IsNullOrEmpty(term))
         {
             query = query.Where(m =>
-                (m.FirstNameVisibility == ProfileFieldVisibility.Everyone ||
-                 (isTrainer && m.FirstNameVisibility == ProfileFieldVisibility.Trainers) ||
-                 (viewerDepartmentId.HasValue && m.DepartmentId == viewerDepartmentId.Value &&
-                  m.FirstNameVisibility == ProfileFieldVisibility.MyTeams) ||
-                 (viewerEmail != null && m.Email == viewerEmail &&
-                  m.FirstNameVisibility == ProfileFieldVisibility.OnlyMe))
-                    && m.FirstName.ToLower().Contains(term) ||
-                (m.LastNameVisibility == ProfileFieldVisibility.Everyone ||
-                 (isTrainer && m.LastNameVisibility == ProfileFieldVisibility.Trainers) ||
-                 (viewerDepartmentId.HasValue && m.DepartmentId == viewerDepartmentId.Value &&
-                  m.LastNameVisibility == ProfileFieldVisibility.MyTeams) ||
-                 (viewerEmail != null && m.Email == viewerEmail &&
-                  m.LastNameVisibility == ProfileFieldVisibility.OnlyMe))
-                    && m.LastName.ToLower().Contains(term) ||
-                (m.EmailVisibility == ProfileFieldVisibility.Everyone ||
-                 (isTrainer && m.EmailVisibility == ProfileFieldVisibility.Trainers) ||
-                 (viewerDepartmentId.HasValue && m.DepartmentId == viewerDepartmentId.Value &&
-                  m.EmailVisibility == ProfileFieldVisibility.MyTeams) ||
-                 (viewerEmail != null && m.Email == viewerEmail &&
-                  m.EmailVisibility == ProfileFieldVisibility.OnlyMe))
-                    && m.Email.ToLower().Contains(term));
+                m.FirstName.ToLower().Contains(term) ||
+                m.LastName.ToLower().Contains(term) ||
+                ((m.EmailVisibility == ProfileFieldVisibility.Everyone ||
+                  (isTrainer && m.EmailVisibility == ProfileFieldVisibility.Trainers) ||
+                  (viewerDepartmentId.HasValue && m.DepartmentId == viewerDepartmentId.Value &&
+                   m.EmailVisibility == ProfileFieldVisibility.MyTeams) ||
+                  (viewerEmail != null && m.Email == viewerEmail &&
+                   m.EmailVisibility == ProfileFieldVisibility.OnlyMe)) &&
+                 m.Email.ToLower().Contains(term)));
         }
 
         var totalCount = await query.CountAsync();
@@ -363,8 +334,6 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
 
     public async Task<Member> UpdateOwnProfileAsync(int id, Member updated, string performedBy)
     {
-        ValidateVisibility(updated.FirstNameVisibility);
-        ValidateVisibility(updated.LastNameVisibility);
         ValidateVisibility(updated.EmailVisibility);
         ValidateVisibility(updated.PhoneVisibility);
         ValidateVisibility(updated.BirthDateVisibility);
@@ -396,8 +365,6 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         existing.Country = updated.Country;
         existing.Notes = updated.Notes;
         existing.BankIban = updated.BankIban;
-        existing.FirstNameVisibility = updated.FirstNameVisibility;
-        existing.LastNameVisibility = updated.LastNameVisibility;
         existing.EmailVisibility = updated.EmailVisibility;
         existing.PhoneVisibility = updated.PhoneVisibility;
         existing.BirthDateVisibility = updated.BirthDateVisibility;
@@ -444,7 +411,7 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
             nameof(Member), existing.Id, "ProfileUpdated",
             oldValues, existing.ToAuditJson(),
             "FirstName,LastName,Phone,Street,City,ZipCode,Country,Notes,BankIban," +
-            "FirstNameVisibility,LastNameVisibility,EmailVisibility,PhoneVisibility,BirthDateVisibility," +
+            "EmailVisibility,PhoneVisibility,BirthDateVisibility," +
             "StreetVisibility,ZipCodeVisibility,CityVisibility,CountryVisibility,NotesVisibility",
             performedBy);
 
@@ -562,9 +529,7 @@ internal static class MemberExtensions
         {
             member.Id,
             member.FirstName,
-            member.FirstNameVisibility,
             member.LastName,
-            member.LastNameVisibility,
             member.Email,
             member.EmailVisibility,
             member.Phone,

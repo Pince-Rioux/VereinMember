@@ -136,8 +136,6 @@ public class ProfileModel(
                 City = string.IsNullOrWhiteSpace(Input.City) ? null : Input.City.Trim(),
                 Country = string.IsNullOrWhiteSpace(Input.Country) ? null : Input.Country.Trim(),
                 Notes = string.IsNullOrWhiteSpace(Input.Notes) ? null : Input.Notes.Trim(),
-                FirstNameVisibility = Input.FirstNameVisibility,
-                LastNameVisibility = Input.LastNameVisibility,
                 EmailVisibility = Input.EmailVisibility,
                 PhoneVisibility = Input.PhoneVisibility,
                 BirthDateVisibility = Input.BirthDateVisibility,
@@ -298,25 +296,7 @@ public class ProfileModel(
         if (member.FamilyGroupId is int familyGroupId)
         {
             var familyMembers = await familyGroupService.GetFamilyMembersAsync(familyGroupId);
-            FamilyMembers = familyMembers.Select(familyMember =>
-            {
-                var target = new Member
-                {
-                    Id = familyMember.Id,
-                    DepartmentId = familyMember.DepartmentId
-                };
-                return familyMember with
-                {
-                    FirstName = MemberProfileVisibilityService.CanView(
-                        familyMember.FirstNameVisibility, target, member, User)
-                        ? familyMember.FirstName
-                        : string.Empty,
-                    LastName = MemberProfileVisibilityService.CanView(
-                        familyMember.LastNameVisibility, target, member, User)
-                        ? familyMember.LastName
-                        : string.Empty
-                };
-            }).ToArray();
+            FamilyMembers = familyMembers;
         }
         else
         {
@@ -389,12 +369,6 @@ public class ProfileModel(
         public string? Notes { get; set; }
 
         [EnumDataType(typeof(ProfileFieldVisibility))]
-        public ProfileFieldVisibility FirstNameVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
-
-        [EnumDataType(typeof(ProfileFieldVisibility))]
-        public ProfileFieldVisibility LastNameVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
-
-        [EnumDataType(typeof(ProfileFieldVisibility))]
         public ProfileFieldVisibility EmailVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
         [EnumDataType(typeof(ProfileFieldVisibility))]
@@ -435,8 +409,6 @@ public class ProfileModel(
             Country = member.Country,
             Notes = member.Notes,
             BankIban = member.BankIban,
-            FirstNameVisibility = member.FirstNameVisibility,
-            LastNameVisibility = member.LastNameVisibility,
             EmailVisibility = member.EmailVisibility,
             PhoneVisibility = member.PhoneVisibility,
             BirthDateVisibility = member.BirthDateVisibility,

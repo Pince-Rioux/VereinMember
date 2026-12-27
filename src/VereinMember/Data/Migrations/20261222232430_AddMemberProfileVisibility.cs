@@ -47,24 +47,6 @@ namespace VereinMember.Data.Migrations
                 defaultValue: "OnlyMe");
 
             migrationBuilder.AddColumn<string>(
-                name: "FirstNameVisibility",
-                schema: "Membership",
-                table: "Member",
-                type: "nvarchar(20)",
-                maxLength: 20,
-                nullable: false,
-                defaultValue: "OnlyMe");
-
-            migrationBuilder.AddColumn<string>(
-                name: "LastNameVisibility",
-                schema: "Membership",
-                table: "Member",
-                type: "nvarchar(20)",
-                maxLength: 20,
-                nullable: false,
-                defaultValue: "OnlyMe");
-
-            migrationBuilder.AddColumn<string>(
                 name: "NotesVisibility",
                 schema: "Membership",
                 table: "Member",
@@ -121,16 +103,6 @@ namespace VereinMember.Data.Migrations
 
             migrationBuilder.DropColumn(
                 name: "EmailVisibility",
-                schema: "Membership",
-                table: "Member");
-
-            migrationBuilder.DropColumn(
-                name: "FirstNameVisibility",
-                schema: "Membership",
-                table: "Member");
-
-            migrationBuilder.DropColumn(
-                name: "LastNameVisibility",
                 schema: "Membership",
                 table: "Member");
 

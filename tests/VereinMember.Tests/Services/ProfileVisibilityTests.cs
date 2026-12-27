@@ -17,8 +17,6 @@ public sealed class ProfileVisibilityTests : IDisposable
     {
         var member = new Member();
 
-        member.FirstNameVisibility.Should().Be(ProfileFieldVisibility.OnlyMe);
-        member.LastNameVisibility.Should().Be(ProfileFieldVisibility.OnlyMe);
         member.EmailVisibility.Should().Be(ProfileFieldVisibility.OnlyMe);
         member.PhoneVisibility.Should().Be(ProfileFieldVisibility.OnlyMe);
         member.BirthDateVisibility.Should().Be(ProfileFieldVisibility.OnlyMe);
@@ -76,7 +74,7 @@ public sealed class ProfileVisibilityTests : IDisposable
             LastName = "Member",
             Email = "team.member@example.com",
             DepartmentId = 10,
-            FirstNameVisibility = ProfileFieldVisibility.MyTeams
+            EmailVisibility = ProfileFieldVisibility.MyTeams
         };
         var trainerOnly = new Member
         {
@@ -84,7 +82,7 @@ public sealed class ProfileVisibilityTests : IDisposable
             LastName = "Member",
             Email = "trainer.member@example.com",
             DepartmentId = 11,
-            FirstNameVisibility = ProfileFieldVisibility.Trainers
+            EmailVisibility = ProfileFieldVisibility.Trainers
         };
         var privateMember = new Member
         {
@@ -96,17 +94,17 @@ public sealed class ProfileVisibilityTests : IDisposable
         await context.SaveChangesAsync();
 
         var (sameTeamResults, sameTeamCount) = await service.SearchVisibleAsync(
-            "team visible", viewer.Email, viewer.DepartmentId, false, 1, 20);
+            "team.member@example.com", viewer.Email, viewer.DepartmentId, false, 1, 20);
         sameTeamCount.Should().Be(1);
         sameTeamResults.Select(member => member.Id).Should().Equal(sameTeam.Id);
 
         var (trainerResults, trainerCount) = await service.SearchVisibleAsync(
-            "trainer visible", viewer.Email, viewer.DepartmentId, true, 1, 20);
+            "trainer.member@example.com", viewer.Email, viewer.DepartmentId, true, 1, 20);
         trainerCount.Should().Be(1);
         trainerResults.Select(member => member.Id).Should().Equal(trainerOnly.Id);
 
         var (nonTrainerResults, nonTrainerCount) = await service.SearchVisibleAsync(
-            "trainer visible", viewer.Email, viewer.DepartmentId, false, 1, 20);
+            "trainer.member@example.com", viewer.Email, viewer.DepartmentId, false, 1, 20);
         nonTrainerCount.Should().Be(0);
         nonTrainerResults.Should().BeEmpty();
 
@@ -128,8 +126,6 @@ public sealed class ProfileVisibilityTests : IDisposable
             Email = "hidden@example.com",
             Phone = "555-0100",
             BankIban = "DE89370400440532013000",
-            FirstNameVisibility = ProfileFieldVisibility.Everyone,
-            LastNameVisibility = ProfileFieldVisibility.OnlyMe,
             EmailVisibility = ProfileFieldVisibility.OnlyMe,
             PhoneVisibility = ProfileFieldVisibility.Trainers
         };
@@ -137,7 +133,7 @@ public sealed class ProfileVisibilityTests : IDisposable
         MemberProfileVisibilityService.RedactForViewer(target, viewer, CreateUser("viewer@example.com"));
 
         target.FirstName.Should().Be("Visible");
-        target.LastName.Should().BeEmpty();
+        target.LastName.Should().Be("Hidden");
         target.Email.Should().BeEmpty();
         target.Phone.Should().BeNull();
         target.BankIban.Should().BeNull();

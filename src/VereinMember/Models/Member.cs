@@ -14,9 +14,6 @@ public class Member
     [Display(Name = "Nachname")]
     public string LastName { get; set; } = string.Empty;
 
-    public ProfileFieldVisibility FirstNameVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
-    public ProfileFieldVisibility LastNameVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
-
     [Display(Name = "E-Mail")]
     public string Email { get; set; } = string.Empty;
 

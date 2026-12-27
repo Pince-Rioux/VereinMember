@@ -24,8 +24,6 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
             .IsRequired()
             .HasMaxLength(200);
 
-        ConfigureVisibility(builder.Property(m => m.FirstNameVisibility));
-        ConfigureVisibility(builder.Property(m => m.LastNameVisibility));
         ConfigureVisibility(builder.Property(m => m.EmailVisibility));
         ConfigureVisibility(builder.Property(m => m.PhoneVisibility));
         ConfigureVisibility(builder.Property(m => m.BirthDateVisibility));

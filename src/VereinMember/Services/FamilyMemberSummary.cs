@@ -8,6 +8,4 @@ public sealed record FamilyMemberSummary(
     string FirstName,
     string LastName,
     MemberStatus Status,
-    int? DepartmentId,
-    ProfileFieldVisibility FirstNameVisibility,
-    ProfileFieldVisibility LastNameVisibility);
+    int? DepartmentId);

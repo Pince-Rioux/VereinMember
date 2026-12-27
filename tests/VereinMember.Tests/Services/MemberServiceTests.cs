@@ -438,7 +438,7 @@ public sealed class MemberServiceTests : IClassFixture<DbFixture>
             nameof(Member), member.Id, "ProfileUpdated",
             It.IsAny<string>(), It.IsAny<string>(),
             "FirstName,LastName,Phone,Street,City,ZipCode,Country,Notes,BankIban," +
-            "FirstNameVisibility,LastNameVisibility,EmailVisibility,PhoneVisibility,BirthDateVisibility," +
+            "EmailVisibility,PhoneVisibility,BirthDateVisibility," +
             "StreetVisibility,ZipCodeVisibility,CityVisibility,CountryVisibility,NotesVisibility",
             "profile-user"), Times.Once);
         var audit = auditMock.Invocations.Single(i => i.Method.Name == nameof(IAuditService.LogAsync));
