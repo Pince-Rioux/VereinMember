@@ -77,7 +77,8 @@ public sealed class PageInputModelBindingTests : IDisposable
             .Where(property => property.Name.EndsWith("Visibility", StringComparison.Ordinal))
             .Should().HaveCount(8);
         typeof(RegisterModel.RegisterInputModel).GetProperties()
-            .Should().NotContain(property => property.Name.EndsWith("Visibility", StringComparison.Ordinal));
+            .Where(property => property.Name.EndsWith("Visibility", StringComparison.Ordinal))
+            .Should().HaveCount(7);
 
         // Public registration must also block admin-only assignments
         var registerProps = typeof(RegisterModel.RegisterInputModel).GetProperties().Select(p => p.Name).ToHashSet();

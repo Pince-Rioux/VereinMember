@@ -4,15 +4,15 @@ namespace VereinMember.Models;
 
 public enum ProfileFieldVisibility
 {
+    [Display(Name = "Nur ich")]
+    OnlyMe = 0,
+
     [Display(Name = "Alle")]
-    Everyone,
+    Everyone = 1,
 
     [Display(Name = "Meine Teams")]
-    MyTeams,
+    MyTeams = 2,
 
     [Display(Name = "Trainer")]
-    Trainers,
-
-    [Display(Name = "Nur ich")]
-    OnlyMe
+    Trainers = 3
 }

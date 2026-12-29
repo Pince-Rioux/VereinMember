@@ -71,6 +71,9 @@ public sealed class RegistrationConsentTests : IDisposable
     public async Task Registration_StoresBothConsentTimestampsAndTextVersions()
     {
         var (model, context) = await CreateModelAsync(privacyConsented: true, sepaConsented: true);
+        model.Input.EmailVisibility = ProfileFieldVisibility.Trainers;
+        model.Input.PhoneVisibility = ProfileFieldVisibility.Everyone;
+        model.Input.CityVisibility = ProfileFieldVisibility.MyTeams;
 
         var result = await model.OnPostAsync();
 
@@ -81,6 +84,9 @@ public sealed class RegistrationConsentTests : IDisposable
         member.PrivacyConsentIp.Should().Be("192.0.2.10");
         member.SepaMandateConsentedAt.Should().Be(member.PrivacyConsentedAt);
         member.SepaMandateTextVersion.Should().Be(RegisterModel.SepaMandateVersion);
+        member.EmailVisibility.Should().Be(ProfileFieldVisibility.Trainers);
+        member.PhoneVisibility.Should().Be(ProfileFieldVisibility.Everyone);
+        member.CityVisibility.Should().Be(ProfileFieldVisibility.MyTeams);
     }
 
     [Fact]

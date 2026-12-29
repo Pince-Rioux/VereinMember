@@ -16,7 +16,8 @@ public sealed record AddressFieldsViewModel(
     string? City,
     string? Country,
     string FieldPrefix = "Input.",
-    bool ShowHeading = false);
+    bool ShowHeading = false,
+    IEnumerable<SelectListItem>? VisibilityOptions = null);
 
 public sealed record GuardianFieldsViewModel(
     bool ShowMemberSelector,
