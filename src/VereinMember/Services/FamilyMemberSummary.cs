@@ -7,5 +7,4 @@ public sealed record FamilyMemberSummary(
     int Id,
     string FirstName,
     string LastName,
-    MemberStatus Status,
-    int? DepartmentId);
+    MemberStatus Status);

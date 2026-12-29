@@ -34,8 +34,7 @@ public class FamilyGroupService(MembershipDbContext context, IAuditService audit
                 m.Id,
                 m.FirstName,
                 m.LastName,
-                m.Status,
-                m.DepartmentId))
+                m.Status))
             .ToListAsync();
     }
 

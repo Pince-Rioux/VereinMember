@@ -328,13 +328,7 @@ public class ProfileModel(
 
     private void LoadVisibilityOptions()
     {
-        VisibilityOptions =
-        [
-            new SelectListItem("Alle", ProfileFieldVisibility.Everyone.ToString()),
-            new SelectListItem("Meine Teams", ProfileFieldVisibility.MyTeams.ToString()),
-            new SelectListItem("Trainer", ProfileFieldVisibility.Trainers.ToString()),
-            new SelectListItem("Nur ich", ProfileFieldVisibility.OnlyMe.ToString())
-        ];
+        VisibilityOptions = MembershipFormHelper.LoadProfileVisibilityOptions();
     }
 
     public sealed class ProfileUpdateInputModel

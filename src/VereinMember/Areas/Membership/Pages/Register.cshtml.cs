@@ -243,13 +243,7 @@ public class RegisterModel(
     private async Task LoadOptionsAsync()
     {
         FeeOptions = await MembershipFormHelper.LoadFeeOptionsAsync(context);
-        VisibilityOptions =
-        [
-            new SelectListItem("Alle", ProfileFieldVisibility.Everyone.ToString()),
-            new SelectListItem("Meine Teams", ProfileFieldVisibility.MyTeams.ToString()),
-            new SelectListItem("Trainer", ProfileFieldVisibility.Trainers.ToString()),
-            new SelectListItem("Nur ich", ProfileFieldVisibility.OnlyMe.ToString())
-        ];
+        VisibilityOptions = MembershipFormHelper.LoadProfileVisibilityOptions();
     }
 
     public sealed class RegisterInputModel

@@ -13,6 +13,20 @@ public sealed class ProfileVisibilityTests : IDisposable
     private readonly ServiceProvider _provider = TestDataBuilder.CreateServiceProvider("ProfileVisibility");
 
     [Fact]
+    public void ProfileVisibilityOptions_UseEnumDisplayNames()
+    {
+        var options = MembershipFormHelper.LoadProfileVisibilityOptions();
+
+        options.Select(option => (option.Value, option.Text)).Should().BeEquivalentTo(
+        [
+            (ProfileFieldVisibility.OnlyMe.ToString(), "Nur ich"),
+            (ProfileFieldVisibility.Everyone.ToString(), "Alle"),
+            (ProfileFieldVisibility.MyTeams.ToString(), "Meine Teams"),
+            (ProfileFieldVisibility.Trainers.ToString(), "Trainer")
+        ]);
+    }
+
+    [Fact]
     public void NewMember_ProfileFieldsDefaultToOnlyMe()
     {
         var member = new Member();
