@@ -215,10 +215,23 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
 
     public async Task<Member> AddFamilyMemberAsync(int familyGroupId, Member member, string createdBy)
     {
+        var actor = createdBy?.Trim() ?? string.Empty;
         var group = await context.FamilyGroups
             .AsNoTracking()
             .FirstOrDefaultAsync(g => g.Id == familyGroupId)
             ?? throw new KeyNotFoundException("Family group not found.");
+
+        var familyLead = await context.Members
+            .AsNoTracking()
+            .Where(m => m.FamilyGroupId == familyGroupId && m.Status != MemberStatus.Former)
+            .OrderBy(m => m.Id)
+            .Select(m => new { m.Id, m.Email })
+            .FirstOrDefaultAsync();
+        if (familyLead == null
+            || !string.Equals(familyLead.Email, actor, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Only the first current family member can add family members.");
+        }
 
         var fee = await context.MembershipFees
             .AsNoTracking()
@@ -248,7 +261,7 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         member.JoinedAt = now;
         member.CreatedAt = now;
         member.UpdatedAt = now;
-        member.CreatedBy = createdBy;
+        member.CreatedBy = actor;
         member.GuardianMemberId = null;
         MemberCategoryRules.ClearNonMemberGuardian(member);
 
@@ -258,13 +271,22 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         await auditService.LogAsync(
             nameof(Member), member.Id, "Created",
             null, member.ToAuditJson(),
-            nameof(Member), createdBy);
+            nameof(Member), actor);
 
         return member;
     }
 
     public async Task<Member> UpdateAsync(Member member, string performedBy = "system")
     {
+        ValidateVisibility(member.EmailVisibility);
+        ValidateVisibility(member.PhoneVisibility);
+        ValidateVisibility(member.BirthDateVisibility);
+        ValidateVisibility(member.StreetVisibility);
+        ValidateVisibility(member.ZipCodeVisibility);
+        ValidateVisibility(member.CityVisibility);
+        ValidateVisibility(member.CountryVisibility);
+        ValidateVisibility(member.NotesVisibility);
+
         var existing = await context.Members
             .FirstOrDefaultAsync(m => m.Id == member.Id);
 
@@ -294,12 +316,19 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         TrackChange(nameof(Member.FirstName), existing.FirstName, member.FirstName, () => existing.FirstName = member.FirstName);
         TrackChange(nameof(Member.LastName), existing.LastName, member.LastName, () => existing.LastName = member.LastName);
         TrackChange(nameof(Member.Email), existing.Email, member.Email, () => existing.Email = member.Email);
+        TrackChange(nameof(Member.EmailVisibility), existing.EmailVisibility, member.EmailVisibility, () => existing.EmailVisibility = member.EmailVisibility);
         TrackChange(nameof(Member.Phone), existing.Phone, member.Phone, () => existing.Phone = member.Phone);
+        TrackChange(nameof(Member.PhoneVisibility), existing.PhoneVisibility, member.PhoneVisibility, () => existing.PhoneVisibility = member.PhoneVisibility);
         TrackChange(nameof(Member.BirthDate), existing.BirthDate, member.BirthDate, () => existing.BirthDate = member.BirthDate);
+        TrackChange(nameof(Member.BirthDateVisibility), existing.BirthDateVisibility, member.BirthDateVisibility, () => existing.BirthDateVisibility = member.BirthDateVisibility);
         TrackChange(nameof(Member.Street), existing.Street, member.Street, () => existing.Street = member.Street);
+        TrackChange(nameof(Member.StreetVisibility), existing.StreetVisibility, member.StreetVisibility, () => existing.StreetVisibility = member.StreetVisibility);
         TrackChange(nameof(Member.City), existing.City, member.City, () => existing.City = member.City);
+        TrackChange(nameof(Member.CityVisibility), existing.CityVisibility, member.CityVisibility, () => existing.CityVisibility = member.CityVisibility);
         TrackChange(nameof(Member.ZipCode), existing.ZipCode, member.ZipCode, () => existing.ZipCode = member.ZipCode);
+        TrackChange(nameof(Member.ZipCodeVisibility), existing.ZipCodeVisibility, member.ZipCodeVisibility, () => existing.ZipCodeVisibility = member.ZipCodeVisibility);
         TrackChange(nameof(Member.Country), existing.Country, member.Country, () => existing.Country = member.Country);
+        TrackChange(nameof(Member.CountryVisibility), existing.CountryVisibility, member.CountryVisibility, () => existing.CountryVisibility = member.CountryVisibility);
         TrackChange(nameof(Member.BankIban), existing.BankIban, member.BankIban, () => existing.BankIban = member.BankIban);
         TrackChange(nameof(Member.BankBic), existing.BankBic, member.BankBic, () => existing.BankBic = member.BankBic);
         TrackChange(nameof(Member.DepartmentId), existing.DepartmentId, member.DepartmentId, () => existing.DepartmentId = member.DepartmentId);
@@ -311,6 +340,7 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         TrackChange(nameof(Member.GuardianPhone), existing.GuardianPhone, member.GuardianPhone, () => existing.GuardianPhone = member.GuardianPhone);
         TrackChange(nameof(Member.FamilyGroupId), existing.FamilyGroupId, member.FamilyGroupId, () => existing.FamilyGroupId = member.FamilyGroupId);
         TrackChange(nameof(Member.Notes), existing.Notes, member.Notes, () => existing.Notes = member.Notes);
+        TrackChange(nameof(Member.NotesVisibility), existing.NotesVisibility, member.NotesVisibility, () => existing.NotesVisibility = member.NotesVisibility);
 
         existing.UpdatedAt = DateTime.UtcNow;
 
@@ -474,6 +504,91 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
             performedBy);
 
         return true;
+    }
+
+    public async Task<bool> DeleteOwnMembershipAsync(int id, string performedBy)
+    {
+        var member = await context.Members.FirstOrDefaultAsync(m => m.Id == id);
+        if (member == null) return false;
+
+        var familyMembers = member.FamilyGroupId is int familyGroupId
+            ? await context.Members
+                .Where(m => m.FamilyGroupId == familyGroupId)
+                .OrderBy(m => m.Id)
+                .ToListAsync()
+            : [];
+        var isFamilyLead = familyMembers
+            .Where(familyMember => familyMember.Status != MemberStatus.Former)
+            .MinBy(familyMember => familyMember.Id)?.Id == member.Id;
+        List<Member> membersToDeactivate = isFamilyLead ? familyMembers : [member];
+
+        foreach (var familyMember in membersToDeactivate)
+        {
+            var hasDependents = await context.Members
+                .AnyAsync(m => m.GuardianMemberId == familyMember.Id && m.Status != MemberStatus.Former);
+            if (hasDependents)
+            {
+                throw new InvalidOperationException(
+                    "Member cannot be deactivated because they are guardian for active Youth members. Re-assign first.");
+            }
+        }
+
+        var group = isFamilyLead
+            ? await context.FamilyGroups.FirstOrDefaultAsync(g => g.Id == member.FamilyGroupId)
+            : null;
+        var now = DateTime.UtcNow;
+        await using var transaction = context.Database.IsRelational()
+            ? await context.Database.BeginTransactionAsync()
+            : null;
+        var snapshots = membersToDeactivate
+            .Where(m => m.Status != MemberStatus.Former)
+            .ToDictionary(m => m.Id, m => m.ToAuditJson());
+
+        foreach (var familyMember in membersToDeactivate)
+        {
+            familyMember.LeftAt ??= now;
+            familyMember.Status = MemberStatus.Former;
+            familyMember.UpdatedAt = now;
+            familyMember.FamilyGroupId = null;
+            await RevokeMemberLoginAsync(familyMember);
+        }
+
+        if (group != null)
+            context.FamilyGroups.Remove(group);
+
+        await context.SaveChangesAsync();
+        if (transaction != null)
+            await transaction.CommitAsync();
+
+        foreach (var familyMember in membersToDeactivate.Where(m => snapshots.ContainsKey(m.Id)))
+        {
+            await auditService.LogAsync(
+                nameof(Member),
+                familyMember.Id,
+                familyMember.Id == member.Id ? "SelfDeleted" : "FamilyMembershipEnded",
+                snapshots[familyMember.Id],
+                familyMember.ToAuditJson(),
+                nameof(Member.LeftAt) + "," + nameof(Member.Status) + "," + nameof(Member.FamilyGroupId),
+                performedBy);
+        }
+
+        return true;
+    }
+
+    private async Task RevokeMemberLoginAsync(Member member)
+    {
+        if (string.IsNullOrWhiteSpace(member.Email))
+            return;
+
+        var identityUsers = await context.Users
+            .Where(u => u.Email == member.Email)
+            .ToListAsync();
+        foreach (var user in identityUsers)
+        {
+            user.SecurityStamp = Guid.NewGuid().ToString();
+            user.LockoutEnabled = true;
+            user.LockoutEnd = DateTimeOffset.MaxValue;
+        }
     }
 
     public async Task<List<Member>> GetGuardianCandidatesAsync()

@@ -252,6 +252,18 @@ public sealed class YouthAndFamilyFlowTests : IDisposable
         created.FamilyGroupId.Should().Be(group.Id);
         created.Status.Should().Be(MemberStatus.Active);
 
+        var thirdMember = new Member
+        {
+            FirstName = "Lina",
+            LastName = "Test",
+            Email = "lina.test@example.com",
+            BirthDate = new DateTime(2010, 1, 1),
+            MembershipFeeId = familyFee.Id
+        };
+        var nonLeadAdd = () => memberService.AddFamilyMemberAsync(group.Id, thirdMember, created.Email);
+        await nonLeadAdd.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*first current family member*");
+
         var duplicate = new Member
         {
             FirstName = "Duplicate",
@@ -264,6 +276,85 @@ public sealed class YouthAndFamilyFlowTests : IDisposable
         var act = () => memberService.AddFamilyMemberAsync(group.Id, duplicate, existing.Email);
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*already registered*");
+    }
+
+    [Fact]
+    public async Task DeleteOwnMembershipAsync_NonLeadCanLeaveWithoutRemovingFamily()
+    {
+        using var scope = _provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
+        var (_, familyFee) = await SeedFeesAsync(context);
+        var created = await memberService.CreateFamilyAsync(
+            new Member
+            {
+                FirstName = "Max",
+                LastName = "Familie",
+                Email = "max.leave@example.com",
+                BirthDate = new DateTime(1985, 1, 1),
+                MembershipFeeId = familyFee.Id
+            },
+            [
+                new Member
+                {
+                    FirstName = "Erika",
+                    LastName = "Familie",
+                    Email = "erika.leave@example.com",
+                    BirthDate = new DateTime(1986, 2, 2),
+                    MembershipFeeId = familyFee.Id
+                }
+            ],
+            "admin");
+
+        (await memberService.DeleteOwnMembershipAsync(created[1].Id, created[1].Email)).Should().BeTrue();
+
+        var remaining = await context.Members.AsNoTracking().SingleAsync(m => m.Id == created[0].Id);
+        var departed = await context.Members.AsNoTracking().SingleAsync(m => m.Id == created[1].Id);
+        remaining.Status.Should().Be(MemberStatus.Active);
+        remaining.FamilyGroupId.Should().Be(created[0].FamilyGroupId);
+        departed.Status.Should().Be(MemberStatus.Former);
+        departed.FamilyGroupId.Should().BeNull();
+        (await context.FamilyGroups.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DeleteOwnMembershipAsync_LeadRemovalEndsEveryFamilyMembershipAndRemovesGroup()
+    {
+        using var scope = _provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
+        var (_, familyFee) = await SeedFeesAsync(context);
+        var created = await memberService.CreateFamilyAsync(
+            new Member
+            {
+                FirstName = "Max",
+                LastName = "Familie",
+                Email = "max.remove@example.com",
+                BirthDate = new DateTime(1985, 1, 1),
+                MembershipFeeId = familyFee.Id
+            },
+            [
+                new Member
+                {
+                    FirstName = "Erika",
+                    LastName = "Familie",
+                    Email = "erika.remove@example.com",
+                    BirthDate = new DateTime(1986, 2, 2),
+                    MembershipFeeId = familyFee.Id
+                }
+            ],
+            "admin");
+
+        (await memberService.DeleteOwnMembershipAsync(created[0].Id, created[0].Email)).Should().BeTrue();
+
+        var family = await context.Members.AsNoTracking().Where(m => created.Select(c => c.Id).Contains(m.Id)).ToListAsync();
+        family.Should().AllSatisfy(m =>
+        {
+            m.Status.Should().Be(MemberStatus.Former);
+            m.FamilyGroupId.Should().BeNull();
+            m.LeftAt.Should().NotBeNull();
+        });
+        (await context.FamilyGroups.CountAsync()).Should().Be(0);
     }
 
     [Fact]
@@ -384,6 +475,14 @@ public sealed class YouthAndFamilyFlowTests : IDisposable
         editModel.Input.GuardianEmail.Should().Be("laura.jung@example.com");
 
         editModel.Input.GuardianPhone = " 01722222222 ";
+        editModel.Input.EmailVisibility = ProfileFieldVisibility.Trainers;
+        editModel.Input.PhoneVisibility = ProfileFieldVisibility.Everyone;
+        editModel.Input.BirthDateVisibility = ProfileFieldVisibility.MyTeams;
+        editModel.Input.StreetVisibility = ProfileFieldVisibility.Trainers;
+        editModel.Input.ZipCodeVisibility = ProfileFieldVisibility.Everyone;
+        editModel.Input.CityVisibility = ProfileFieldVisibility.MyTeams;
+        editModel.Input.CountryVisibility = ProfileFieldVisibility.Trainers;
+        editModel.Input.NotesVisibility = ProfileFieldVisibility.Everyone;
         var postResult = await editModel.OnPostAsync();
         postResult.Should().BeOfType<RedirectToPageResult>();
 
@@ -392,6 +491,14 @@ public sealed class YouthAndFamilyFlowTests : IDisposable
         reloaded.GuardianLastName.Should().Be("Jung");
         reloaded.GuardianEmail.Should().Be("laura.jung@example.com");
         reloaded.GuardianPhone.Should().Be("01722222222");
+        reloaded.EmailVisibility.Should().Be(ProfileFieldVisibility.Trainers);
+        reloaded.PhoneVisibility.Should().Be(ProfileFieldVisibility.Everyone);
+        reloaded.BirthDateVisibility.Should().Be(ProfileFieldVisibility.MyTeams);
+        reloaded.StreetVisibility.Should().Be(ProfileFieldVisibility.Trainers);
+        reloaded.ZipCodeVisibility.Should().Be(ProfileFieldVisibility.Everyone);
+        reloaded.CityVisibility.Should().Be(ProfileFieldVisibility.MyTeams);
+        reloaded.CountryVisibility.Should().Be(ProfileFieldVisibility.Trainers);
+        reloaded.NotesVisibility.Should().Be(ProfileFieldVisibility.Everyone);
     }
 
     [Fact]

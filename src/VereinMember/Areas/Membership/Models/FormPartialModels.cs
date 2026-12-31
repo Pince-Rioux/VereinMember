@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc.Rendering;
+using VereinMember.Models;
 
 namespace VereinMember.Areas.Membership.ViewModels;
 
@@ -17,7 +18,11 @@ public sealed record AddressFieldsViewModel(
     string? Country,
     string FieldPrefix = "Input.",
     bool ShowHeading = false,
-    IEnumerable<SelectListItem>? VisibilityOptions = null);
+    IEnumerable<SelectListItem>? VisibilityOptions = null,
+    ProfileFieldVisibility StreetVisibility = ProfileFieldVisibility.OnlyMe,
+    ProfileFieldVisibility ZipCodeVisibility = ProfileFieldVisibility.OnlyMe,
+    ProfileFieldVisibility CityVisibility = ProfileFieldVisibility.OnlyMe,
+    ProfileFieldVisibility CountryVisibility = ProfileFieldVisibility.OnlyMe);
 
 public sealed record GuardianFieldsViewModel(
     bool ShowMemberSelector,
