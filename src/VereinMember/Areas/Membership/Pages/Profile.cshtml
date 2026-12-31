@@ -92,11 +92,15 @@
         <label class="form-label">E-Mail</label>
         <input value="@Model.Member.Email" class="form-control" readonly disabled />
         <small class="text-muted">Die E-Mail-Adresse kann nicht geändert werden.</small>
+        <label asp-for="Input.EmailVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.EmailVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
     <div class="col-md-6">
         <label asp-for="Input.Phone" class="form-label">Telefon</label>
         <input asp-for="Input.Phone" class="form-control" />
         <span asp-validation-for="Input.Phone" class="text-danger"></span>
+        <label asp-for="Input.PhoneVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.PhoneVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
     <div class="col-md-4">
         <label class="form-label">Geburtsdatum</label>
@@ -104,6 +108,8 @@
             @(Model.Member.BirthDate.Year > 1 ? Model.Member.BirthDate.ToString("dd.MM.yyyy") : "-")
         </div>
         <small class="text-muted">Das Geburtsdatum kann nicht geändert werden.</small>
+        <label asp-for="Input.BirthDateVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.BirthDateVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
     <div class="col-md-4">
         <label class="form-label">Beitragsgruppe</label>
@@ -122,21 +128,29 @@
         <label asp-for="Input.Street" class="form-label">Straße</label>
         <input asp-for="Input.Street" class="form-control" />
         <span asp-validation-for="Input.Street" class="text-danger"></span>
+        <label asp-for="Input.StreetVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.StreetVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
     <div class="col-md-3">
         <label asp-for="Input.ZipCode" class="form-label">PLZ</label>
         <input asp-for="Input.ZipCode" class="form-control" />
         <span asp-validation-for="Input.ZipCode" class="text-danger"></span>
+        <label asp-for="Input.ZipCodeVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.ZipCodeVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
     <div class="col-md-3">
         <label asp-for="Input.City" class="form-label">Ort</label>
         <input asp-for="Input.City" class="form-control" />
         <span asp-validation-for="Input.City" class="text-danger"></span>
+        <label asp-for="Input.CityVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.CityVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
     <div class="col-md-6">
         <label asp-for="Input.Country" class="form-label">Land</label>
         <input asp-for="Input.Country" class="form-control" />
         <span asp-validation-for="Input.Country" class="text-danger"></span>
+        <label asp-for="Input.CountryVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.CountryVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
 
     <div class="col-12 mt-3">
@@ -167,7 +181,15 @@
                     {
                         <li class="list-group-item">
                             <span>
-                                @familyMember.FirstName @familyMember.LastName
+                                @if (string.IsNullOrWhiteSpace(familyMember.FirstName) &&
+                                    string.IsNullOrWhiteSpace(familyMember.LastName))
+                                {
+                                    <span>Privates Mitglied</span>
+                                }
+                                else
+                                {
+                                    <span>@($"{familyMember.FirstName} {familyMember.LastName}".Trim())</span>
+                                }
                                 @if (familyMember.Id == Model.Member.Id)
                                 {
                                     <span class="badge bg-secondary ms-2">Sie</span>
@@ -215,6 +237,8 @@
         <label asp-for="Input.Notes" class="form-label">Notizen</label>
         <textarea asp-for="Input.Notes" class="form-control" rows="3"></textarea>
         <span asp-validation-for="Input.Notes" class="text-danger"></span>
+        <label asp-for="Input.NotesVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.NotesVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
 
     @if (Model.Member.Department != null)

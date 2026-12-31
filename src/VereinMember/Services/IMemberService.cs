@@ -15,6 +15,9 @@ public interface IMemberService
     Task<(List<Member> Items, int TotalCount)> SearchAsync(
         string? searchTerm, MemberStatus? status, int? departmentId,
         FeeCategory? feeCategory, int page, int pageSize);
+    Task<(List<Member> Items, int TotalCount)> SearchVisibleAsync(
+        string? searchTerm, string? viewerEmail, int? viewerDepartmentId,
+        bool isTrainer, int page, int pageSize);
     Task<Member> CreateAsync(Member member, string createdBy);
 
     /// <summary>

@@ -38,6 +38,7 @@ public class RegisterModel(
     public const string SepaMandateVersion = "2026-11-18";
 
     public List<SelectListItem> FeeOptions { get; set; } = [];
+    public IReadOnlyList<SelectListItem> VisibilityOptions { get; private set; } = [];
 
     public async Task OnGetAsync()
     {
@@ -242,6 +243,7 @@ public class RegisterModel(
     private async Task LoadOptionsAsync()
     {
         FeeOptions = await MembershipFormHelper.LoadFeeOptionsAsync(context);
+        VisibilityOptions = MembershipFormHelper.LoadProfileVisibilityOptions();
     }
 
     public sealed class RegisterInputModel
@@ -255,12 +257,21 @@ public class RegisterModel(
         [Display(Name = "E-Mail")]
         public string? Email { get; set; }
 
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility EmailVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
         [Display(Name = "Telefon")]
         public string? Phone { get; set; }
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility PhoneVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
         public int? BirthDay { get; set; }
         public int? BirthMonth { get; set; }
         public int? BirthYear { get; set; }
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility BirthDateVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
         /// <summary>Validation anchor for composed birth date errors.</summary>
         [Display(Name = "Geburtsdatum")]
@@ -277,14 +288,26 @@ public class RegisterModel(
         [Display(Name = "Straße")]
         public string? Street { get; set; }
 
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility StreetVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
         [Display(Name = "PLZ")]
         public string? ZipCode { get; set; }
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility ZipCodeVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
         [Display(Name = "Ort")]
         public string? City { get; set; }
 
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility CityVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
         [Display(Name = "Land")]
         public string? Country { get; set; }
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility CountryVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
         [Display(Name = "IBAN")]
         public string? BankIban { get; set; }
@@ -300,16 +323,23 @@ public class RegisterModel(
             FirstName = FirstName?.Trim() ?? string.Empty,
             LastName = LastName?.Trim() ?? string.Empty,
             Email = Email?.Trim() ?? string.Empty,
+            EmailVisibility = EmailVisibility,
             Phone = MembershipFormHelper.TrimToNull(Phone),
+            PhoneVisibility = PhoneVisibility,
+            BirthDateVisibility = BirthDateVisibility,
             MembershipFeeId = MembershipFeeId,
             GuardianFirstName = MembershipFormHelper.TrimToNull(GuardianFirstName),
             GuardianLastName = MembershipFormHelper.TrimToNull(GuardianLastName),
             GuardianEmail = MembershipFormHelper.TrimToNull(GuardianEmail),
             GuardianPhone = MembershipFormHelper.TrimToNull(GuardianPhone),
             Street = MembershipFormHelper.TrimToNull(Street),
+            StreetVisibility = StreetVisibility,
             ZipCode = MembershipFormHelper.TrimToNull(ZipCode),
+            ZipCodeVisibility = ZipCodeVisibility,
             City = MembershipFormHelper.TrimToNull(City),
+            CityVisibility = CityVisibility,
             Country = MembershipFormHelper.TrimToNull(Country),
+            CountryVisibility = CountryVisibility,
             BankIban = MembershipFormHelper.TrimToNull(BankIban),
             BankBic = MembershipFormHelper.TrimToNull(BankBic)
         };

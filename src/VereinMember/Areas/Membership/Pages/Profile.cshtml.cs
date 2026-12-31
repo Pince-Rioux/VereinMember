@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using VereinMember.Areas.Membership.ViewModels;
@@ -31,6 +32,8 @@ public class ProfileModel(
     public IReadOnlyList<FamilyMemberSummary> FamilyMembers { get; private set; } = [];
 
     public IReadOnlyList<MembershipCard> MembershipCards { get; private set; } = [];
+
+    public IReadOnlyList<SelectListItem> VisibilityOptions { get; private set; } = [];
 
     public bool CardsUnavailable => membershipCardService?.IsConfigured != true;
 
@@ -72,6 +75,7 @@ public class ProfileModel(
 
         Member = member;
         Input = ProfileUpdateInputModel.FromMember(member);
+        LoadVisibilityOptions();
         await LoadFamilyMembersAsync(member);
         return Page();
     }
@@ -114,6 +118,7 @@ public class ProfileModel(
         if (!ModelState.IsValid)
         {
             Member = currentMember;
+            LoadVisibilityOptions();
             await LoadFamilyMembersAsync(currentMember);
             return Page();
         }
@@ -131,6 +136,14 @@ public class ProfileModel(
                 City = string.IsNullOrWhiteSpace(Input.City) ? null : Input.City.Trim(),
                 Country = string.IsNullOrWhiteSpace(Input.Country) ? null : Input.Country.Trim(),
                 Notes = string.IsNullOrWhiteSpace(Input.Notes) ? null : Input.Notes.Trim(),
+                EmailVisibility = Input.EmailVisibility,
+                PhoneVisibility = Input.PhoneVisibility,
+                BirthDateVisibility = Input.BirthDateVisibility,
+                StreetVisibility = Input.StreetVisibility,
+                ZipCodeVisibility = Input.ZipCodeVisibility,
+                CityVisibility = Input.CityVisibility,
+                CountryVisibility = Input.CountryVisibility,
+                NotesVisibility = Input.NotesVisibility,
                 ConcurrencyToken = Input.ConcurrencyToken,
 
                 // Immutable / admin-controlled fields preserved from stored member
@@ -153,6 +166,7 @@ public class ProfileModel(
         {
             ModelState.AddModelError(string.Empty, ex.Message);
             Member = currentMember;
+            LoadVisibilityOptions();
             await LoadFamilyMembersAsync(currentMember);
             return Page();
         }
@@ -188,6 +202,8 @@ public class ProfileModel(
         }
 
         Member = currentMember;
+        Input = ProfileUpdateInputModel.FromMember(currentMember);
+        LoadVisibilityOptions();
         await LoadFamilyMembersAsync(currentMember);
 
         if (currentMember.FamilyGroupId is not int familyGroupId)
@@ -277,9 +293,15 @@ public class ProfileModel(
 
     private async Task LoadFamilyMembersAsync(Member member)
     {
-        FamilyMembers = member.FamilyGroupId is int familyGroupId
-            ? await familyGroupService.GetFamilyMembersAsync(familyGroupId)
-            : [];
+        if (member.FamilyGroupId is int familyGroupId)
+        {
+            var familyMembers = await familyGroupService.GetFamilyMembersAsync(familyGroupId);
+            FamilyMembers = familyMembers;
+        }
+        else
+        {
+            FamilyMembers = [];
+        }
 
         if (membershipCardService?.IsConfigured != true)
         {
@@ -292,13 +314,21 @@ public class ProfileModel(
             new(member.Id, member.FirstName, member.LastName, member.Status)
         };
         cardSubjects.AddRange(FamilyMembers
-            .Where(familyMember => familyMember.Id != member.Id)
+            .Where(familyMember =>
+                familyMember.Id != member.Id &&
+                !string.IsNullOrWhiteSpace(familyMember.FirstName) &&
+                !string.IsNullOrWhiteSpace(familyMember.LastName))
             .Select(familyMember => new MembershipCardSubject(
                 familyMember.Id,
                 familyMember.FirstName,
                 familyMember.LastName,
                 familyMember.Status)));
         MembershipCards = membershipCardService.CreateCards(cardSubjects);
+    }
+
+    private void LoadVisibilityOptions()
+    {
+        VisibilityOptions = MembershipFormHelper.LoadProfileVisibilityOptions();
     }
 
     public sealed class ProfileUpdateInputModel
@@ -332,6 +362,30 @@ public class ProfileModel(
         [MaxLength(2000)]
         public string? Notes { get; set; }
 
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility EmailVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility PhoneVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility BirthDateVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility StreetVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility ZipCodeVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility CityVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility CountryVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility NotesVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
         [Display(Name = "IBAN")]
         [MaxLength(42)]
         public string? BankIban { get; set; }
@@ -348,7 +402,15 @@ public class ProfileModel(
             City = member.City,
             Country = member.Country,
             Notes = member.Notes,
-            BankIban = member.BankIban
+            BankIban = member.BankIban,
+            EmailVisibility = member.EmailVisibility,
+            PhoneVisibility = member.PhoneVisibility,
+            BirthDateVisibility = member.BirthDateVisibility,
+            StreetVisibility = member.StreetVisibility,
+            ZipCodeVisibility = member.ZipCodeVisibility,
+            CityVisibility = member.CityVisibility,
+            CountryVisibility = member.CountryVisibility,
+            NotesVisibility = member.NotesVisibility
         };
     }
 }

@@ -18,74 +18,102 @@
 }
 
 <dl class="row">
-    <dt class="col-sm-3">Name</dt>
-    <dd class="col-sm-9">@Model.Member?.LastName, @Model.Member?.FirstName</dd>
-
-    <dt class="col-sm-3">E-Mail</dt>
-    <dd class="col-sm-9">@Model.Member?.Email</dd>
-
-    <dt class="col-sm-3">Telefon</dt>
-    <dd class="col-sm-9">@(Model.Member?.Phone ?? "-")</dd>
-
-    <dt class="col-sm-3">Geburtsdatum</dt>
-    <dd class="col-sm-9">@Model.Member?.BirthDate.ToShortDateString()</dd>
-
-    <dt class="col-sm-3">Status</dt>
-    <dd class="col-sm-9">@(Model.Member != null ? MembershipDisplay.GetGermanStatus(Model.Member.Status) : "-")</dd>
-
-    <dt class="col-sm-3">Abteilung</dt>
-    <dd class="col-sm-9">@(Model.Member?.Department?.Name ?? "-")</dd>
-
-    <dt class="col-sm-3">Beitragsgruppe</dt>
-    <dd class="col-sm-9">@(Model.Member?.MembershipFee != null ? $"{Model.Member.MembershipFee.Name} ({MembershipDisplay.GetGermanFeeCategory(Model.Member.MembershipFee.Category)})" : "-")</dd>
-
-    @if (Model.Member?.GuardianMember != null)
+    @if (Model.Member != null &&
+        (!string.IsNullOrWhiteSpace(Model.Member.FirstName) || !string.IsNullOrWhiteSpace(Model.Member.LastName)))
     {
-        <dt class="col-sm-3">Erziehungsberechtigter</dt>
-        <dd class="col-sm-9">@Model.Member.GuardianMember.LastName, @Model.Member.GuardianMember.FirstName</dd>
-    }
-    else if (!string.IsNullOrWhiteSpace(Model.Member?.GuardianFirstName) || !string.IsNullOrWhiteSpace(Model.Member?.GuardianLastName))
-    {
-        <dt class="col-sm-3">Erziehungsberechtigter</dt>
-        <dd class="col-sm-9">
-            @($"{Model.Member?.GuardianFirstName} {Model.Member?.GuardianLastName}".Trim())
-            @if (!string.IsNullOrWhiteSpace(Model.Member?.GuardianEmail))
-            {
-                <span class="text-muted">(@Model.Member.GuardianEmail@(string.IsNullOrWhiteSpace(Model.Member.GuardianPhone) ? "" : $", {Model.Member.GuardianPhone}"))</span>
-            }
-        </dd>
+        <dt class="col-sm-3">Name</dt>
+        <dd class="col-sm-9">@($"{Model.Member.FirstName} {Model.Member.LastName}".Trim())</dd>
     }
 
-    @if (Model.Member?.FamilyGroup != null)
+    @if (!string.IsNullOrWhiteSpace(Model.Member?.Email))
     {
-        <dt class="col-sm-3">Familie</dt>
-        <dd class="col-sm-9">@MembershipDisplay.FormatFamilyGroupLabel(Model.Member.FamilyGroup)</dd>
+        <dt class="col-sm-3">E-Mail</dt>
+        <dd class="col-sm-9">@Model.Member.Email</dd>
     }
 
-    <dt class="col-sm-3">Adresse</dt>
-    <dd class="col-sm-9">@Model.Member?.Street, @Model.Member?.ZipCode @Model.Member?.City, @Model.Member?.Country</dd>
-
-    <dt class="col-sm-3">Beigetreten am</dt>
-    <dd class="col-sm-9">@Model.Member?.JoinedAt.ToShortDateString()</dd>
-
-    @if (Model.Member?.LeftAt.HasValue == true)
+    @if (!string.IsNullOrWhiteSpace(Model.Member?.Phone))
     {
-        <dt class="col-sm-3">Ausgetreten am</dt>
-        <dd class="col-sm-9">@Model.Member?.LeftAt.Value.ToShortDateString()</dd>
+        <dt class="col-sm-3">Telefon</dt>
+        <dd class="col-sm-9">@Model.Member.Phone</dd>
     }
 
-    <dt class="col-sm-3">Notizen</dt>
-    <dd class="col-sm-9">@(Model.Member?.Notes ?? "-")</dd>
+    @if (Model.Member?.BirthDate.Year > 1)
+    {
+        <dt class="col-sm-3">Geburtsdatum</dt>
+        <dd class="col-sm-9">@Model.Member.BirthDate.ToShortDateString()</dd>
+    }
 
-    <dt class="col-sm-3">Erstellt</dt>
-    <dd class="col-sm-9">@Model.Member?.CreatedAt.ToShortDateString() von @Model.Member?.CreatedBy</dd>
+    @if (Model.CanSeeAdministrativeDetails)
+    {
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9">@(Model.Member != null ? MembershipDisplay.GetGermanStatus(Model.Member.Status) : "-")</dd>
 
-    <dt class="col-sm-3">Aktualisiert</dt>
-    <dd class="col-sm-9">@Model.Member?.UpdatedAt.ToShortDateString()</dd>
+        <dt class="col-sm-3">Abteilung</dt>
+        <dd class="col-sm-9">@(Model.Member?.Department?.Name ?? "-")</dd>
+
+        <dt class="col-sm-3">Beitragsgruppe</dt>
+        <dd class="col-sm-9">@(Model.Member?.MembershipFee != null ? $"{Model.Member.MembershipFee.Name} ({MembershipDisplay.GetGermanFeeCategory(Model.Member.MembershipFee.Category)})" : "-")</dd>
+
+        @if (Model.Member?.GuardianMember != null)
+        {
+            <dt class="col-sm-3">Erziehungsberechtigter</dt>
+            <dd class="col-sm-9">@Model.Member.GuardianMember.LastName, @Model.Member.GuardianMember.FirstName</dd>
+        }
+        else if (!string.IsNullOrWhiteSpace(Model.Member?.GuardianFirstName) || !string.IsNullOrWhiteSpace(Model.Member?.GuardianLastName))
+        {
+            <dt class="col-sm-3">Erziehungsberechtigter</dt>
+            <dd class="col-sm-9">
+                @($"{Model.Member?.GuardianFirstName} {Model.Member?.GuardianLastName}".Trim())
+                @if (!string.IsNullOrWhiteSpace(Model.Member?.GuardianEmail))
+                {
+                    <span class="text-muted">(@Model.Member.GuardianEmail@(string.IsNullOrWhiteSpace(Model.Member.GuardianPhone) ? "" : $", {Model.Member.GuardianPhone}"))</span>
+                }
+            </dd>
+        }
+
+        @if (Model.Member?.FamilyGroup != null)
+        {
+            <dt class="col-sm-3">Familie</dt>
+            <dd class="col-sm-9">@MembershipDisplay.FormatFamilyGroupLabel(Model.Member.FamilyGroup)</dd>
+        }
+
+        <dt class="col-sm-3">Beigetreten am</dt>
+        <dd class="col-sm-9">@Model.Member?.JoinedAt.ToShortDateString()</dd>
+
+        @if (Model.Member?.LeftAt.HasValue == true)
+        {
+            <dt class="col-sm-3">Ausgetreten am</dt>
+            <dd class="col-sm-9">@Model.Member?.LeftAt.Value.ToShortDateString()</dd>
+        }
+
+        <dt class="col-sm-3">Erstellt</dt>
+        <dd class="col-sm-9">@Model.Member?.CreatedAt.ToShortDateString() von @Model.Member?.CreatedBy</dd>
+
+        <dt class="col-sm-3">Aktualisiert</dt>
+        <dd class="col-sm-9">@Model.Member?.UpdatedAt.ToShortDateString()</dd>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.Member?.Street) ||
+        !string.IsNullOrWhiteSpace(Model.Member?.ZipCode) ||
+        !string.IsNullOrWhiteSpace(Model.Member?.City) ||
+        !string.IsNullOrWhiteSpace(Model.Member?.Country))
+    {
+        <dt class="col-sm-3">Adresse</dt>
+        <dd class="col-sm-9">@Model.Member?.Street, @Model.Member?.ZipCode @Model.Member?.City, @Model.Member?.Country</dd>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.Member?.Notes))
+    {
+        <dt class="col-sm-3">Notizen</dt>
+        <dd class="col-sm-9">@Model.Member.Notes</dd>
+    }
 </dl>
 
 <div class="d-flex flex-wrap gap-2">
-    <a asp-page="Edit" asp-route-id="@Model.Member?.Id" class="btn btn-warning">Bearbeiten</a>
+    @if (Model.CanSeeAdministrativeDetails)
+    {
+        <a asp-page="Edit" asp-route-id="@Model.Member?.Id" class="btn btn-warning">Bearbeiten</a>
+    }
     <a asp-page="Index" class="btn btn-secondary">Zurück zur Liste</a>
 
     @if ((User.IsInRole("Admin") || User.IsInRole("Editor")) && Model.Member != null && Model.Member.Status != MemberStatus.Former && Model.Member.FirstName != "[erased]")

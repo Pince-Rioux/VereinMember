@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using System.Reflection;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -36,6 +38,20 @@ public static class MembershipFormHelper
             .AsNoTracking()
             .Select(d => new SelectListItem { Value = d.Id.ToString(), Text = d.Name })
             .ToListAsync();
+    }
+
+    public static IReadOnlyList<SelectListItem> LoadProfileVisibilityOptions()
+    {
+        return Enum.GetValues<ProfileFieldVisibility>()
+            .Select(visibility =>
+            {
+                var field = typeof(ProfileFieldVisibility).GetField(visibility.ToString());
+                var displayName = field?.GetCustomAttribute<DisplayAttribute>()?.GetName()
+                    ?? visibility.ToString();
+
+                return new SelectListItem(displayName, visibility.ToString());
+            })
+            .ToList();
     }
 
     public static Task<List<SelectListItem>> LoadGuardianOptionsAsync(

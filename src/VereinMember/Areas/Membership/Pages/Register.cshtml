@@ -43,17 +43,23 @@
         <label asp-for="Input.Email" class="form-label"></label>
         <input asp-for="Input.Email" class="form-control" type="email" />
         <span asp-validation-for="Input.Email" class="text-danger"></span>
+        <label asp-for="Input.EmailVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.EmailVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
     <div class="col-md-6">
         <label asp-for="Input.Phone" class="form-label"></label>
         <input asp-for="Input.Phone" class="form-control" type="tel" />
         <span asp-validation-for="Input.Phone" class="text-danger"></span>
+        <label asp-for="Input.PhoneVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.PhoneVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
 
     <div class="col-md-6">
         <label class="form-label">Geburtsdatum</label>
         <partial name="_DateSelects" model='new DateSelectsViewModel("Input.Birth", Model.Input.BirthDay, Model.Input.BirthMonth, Model.Input.BirthYear, "form-select", "Input_Birth")' />
         <span asp-validation-for="Input.BirthDate" class="text-danger"></span>
+        <label asp-for="Input.BirthDateVisibility" class="form-label mt-2">Sichtbar für</label>
+        <select asp-for="Input.BirthDateVisibility" asp-items="Model.VisibilityOptions" class="form-select"></select>
     </div>
     <div class="col-md-4">
         <label asp-for="Input.MembershipFeeId" class="form-label">Beitragsgruppe</label>
@@ -115,7 +121,8 @@
         Model.Input.City,
         Model.Input.Country,
         FieldPrefix: "Input.",
-        ShowHeading: true)' />
+        ShowHeading: true,
+        VisibilityOptions: Model.VisibilityOptions)' />
 
     @* Zahlungsinformationen *@
     <div class="col-12 mt-3">

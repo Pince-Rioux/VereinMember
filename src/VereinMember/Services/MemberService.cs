@@ -74,6 +74,37 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         return (items, totalCount);
     }
 
+    public async Task<(List<Member> Items, int TotalCount)> SearchVisibleAsync(
+        string? searchTerm, string? viewerEmail, int? viewerDepartmentId,
+        bool isTrainer, int page, int pageSize)
+    {
+        IQueryable<Member> query = context.Members.AsNoTracking();
+        var term = searchTerm?.Trim().ToLowerInvariant();
+
+        if (!string.IsNullOrEmpty(term))
+        {
+            query = query.Where(m =>
+                m.FirstName.ToLower().Contains(term) ||
+                m.LastName.ToLower().Contains(term) ||
+                ((m.EmailVisibility == ProfileFieldVisibility.Everyone ||
+                  (isTrainer && m.EmailVisibility == ProfileFieldVisibility.Trainers) ||
+                  (viewerDepartmentId.HasValue && m.DepartmentId == viewerDepartmentId.Value &&
+                   m.EmailVisibility == ProfileFieldVisibility.MyTeams) ||
+                  (viewerEmail != null && m.Email == viewerEmail &&
+                   m.EmailVisibility == ProfileFieldVisibility.OnlyMe)) &&
+                 m.Email.ToLower().Contains(term)));
+        }
+
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .OrderBy(m => m.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalCount);
+    }
+
     public async Task<Member> CreateAsync(Member member, string createdBy)
     {
         await MemberCategoryRules.ValidateAndNormalizeAsync(context, member);
@@ -303,6 +334,15 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
 
     public async Task<Member> UpdateOwnProfileAsync(int id, Member updated, string performedBy)
     {
+        ValidateVisibility(updated.EmailVisibility);
+        ValidateVisibility(updated.PhoneVisibility);
+        ValidateVisibility(updated.BirthDateVisibility);
+        ValidateVisibility(updated.StreetVisibility);
+        ValidateVisibility(updated.ZipCodeVisibility);
+        ValidateVisibility(updated.CityVisibility);
+        ValidateVisibility(updated.CountryVisibility);
+        ValidateVisibility(updated.NotesVisibility);
+
         var existing = await context.Members
             .AsNoTracking()
             .FirstOrDefaultAsync(m => m.Id == id)
@@ -325,6 +365,14 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         existing.Country = updated.Country;
         existing.Notes = updated.Notes;
         existing.BankIban = updated.BankIban;
+        existing.EmailVisibility = updated.EmailVisibility;
+        existing.PhoneVisibility = updated.PhoneVisibility;
+        existing.BirthDateVisibility = updated.BirthDateVisibility;
+        existing.StreetVisibility = updated.StreetVisibility;
+        existing.ZipCodeVisibility = updated.ZipCodeVisibility;
+        existing.CityVisibility = updated.CityVisibility;
+        existing.CountryVisibility = updated.CountryVisibility;
+        existing.NotesVisibility = updated.NotesVisibility;
         existing.UpdatedAt = DateTime.UtcNow;
 
         // Reject any attempts to change restricted fields
@@ -362,10 +410,18 @@ public class MemberService(MembershipDbContext context, IAuditService auditServi
         await auditService.LogAsync(
             nameof(Member), existing.Id, "ProfileUpdated",
             oldValues, existing.ToAuditJson(),
-            "FirstName,LastName,Phone,Street,City,ZipCode,Country,Notes,BankIban",
+            "FirstName,LastName,Phone,Street,City,ZipCode,Country,Notes,BankIban," +
+            "EmailVisibility,PhoneVisibility,BirthDateVisibility," +
+            "StreetVisibility,ZipCodeVisibility,CityVisibility,CountryVisibility,NotesVisibility",
             performedBy);
 
         return existing;
+    }
+
+    private static void ValidateVisibility(ProfileFieldVisibility visibility)
+    {
+        if (!Enum.IsDefined(visibility))
+            throw new InvalidOperationException("The selected profile visibility is invalid.");
     }
 
     public async Task<bool> SoftDeleteAsync(int id, string performedBy)
@@ -475,12 +531,19 @@ internal static class MemberExtensions
             member.FirstName,
             member.LastName,
             member.Email,
+            member.EmailVisibility,
             member.Phone,
+            member.PhoneVisibility,
             member.BirthDate,
+            member.BirthDateVisibility,
             member.Street,
+            member.StreetVisibility,
             member.City,
+            member.CityVisibility,
             member.ZipCode,
+            member.ZipCodeVisibility,
             member.Country,
+            member.CountryVisibility,
             HasBankIban = !string.IsNullOrEmpty(member.BankIban),
             HasBankBic = !string.IsNullOrEmpty(member.BankBic),
             member.PrivacyConsentedAt,
@@ -493,6 +556,7 @@ internal static class MemberExtensions
             member.DepartmentId,
             member.MembershipFeeId,
             member.Notes,
+            member.NotesVisibility,
             member.CreatedAt,
             member.UpdatedAt,
             member.CreatedBy,

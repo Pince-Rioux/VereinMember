@@ -33,6 +33,8 @@ public class IndexModel(IMemberService memberService, MembershipDbContext contex
     public string? StatusFilter => Status;
     public int? DepartmentIdFilter => DepartmentId;
 
+    public bool CanManageMemberData => MemberProfileVisibilityService.IsAdministrativeStaff(User);
+
     public List<Member> Members { get; set; } = [];
     public List<SelectListItem> StatusOptions { get; set; } = [];
     public List<SelectListItem> DepartmentOptions { get; set; } = [];
@@ -59,10 +61,36 @@ public class IndexModel(IMemberService memberService, MembershipDbContext contex
             _ => null
         };
 
-        var (items, totalCount) = await memberService.SearchAsync(SearchTerm, statusFilter, DepartmentId, feeCategoryFilter, CurrentPage, pageSize);
+        List<Member> items;
+        int totalCount;
+        if (CanManageMemberData)
+        {
+            (items, totalCount) = await memberService.SearchAsync(
+                SearchTerm, statusFilter, DepartmentId, feeCategoryFilter, CurrentPage, pageSize);
+        }
+        else
+        {
+            var viewerEmail = User.Identity?.Name;
+            var viewer = string.IsNullOrWhiteSpace(viewerEmail)
+                ? null
+                : await memberService.GetByEmailAsync(viewerEmail);
+            (items, totalCount) = await memberService.SearchVisibleAsync(
+                SearchTerm,
+                viewerEmail,
+                viewer?.DepartmentId,
+                User.IsInRole("Viewer") || User.IsInRole("Trainer"),
+                CurrentPage,
+                pageSize);
+
+            foreach (var member in items)
+                MemberProfileVisibilityService.RedactForViewer(member, viewer, User);
+        }
 
         Members = items;
         TotalPages = totalCount > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 1;
+
+        if (!CanManageMemberData)
+            return;
 
         StatusOptions = Enum.GetValues<MemberStatus>()
             .Select(s => new SelectListItem

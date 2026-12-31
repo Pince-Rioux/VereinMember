@@ -148,6 +148,9 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_Password").FillAsync(newPassword);
         await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile");
+        Assert.Equal(0, await page.Locator("#Input_FirstNameVisibility, #Input_LastNameVisibility").CountAsync());
+        await Assertions.Expect(page.Locator("#Input_EmailVisibility")).ToHaveValueAsync("OnlyMe");
+        await Assertions.Expect(page.Locator("#Input_PhoneVisibility")).ToHaveValueAsync("OnlyMe");
 
         await page.GotoAsync(resetLink);
         await page.Locator("#Input_Password").FillAsync("AnotherPassword789");
@@ -306,18 +309,29 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         var response = await page.GotoAsync("/Membership/Register");
         Assert.NotNull(response);
         Assert.True(response.Ok, $"Expected the registration page, got HTTP {response.Status}.");
+        Assert.Equal(0, await page.Locator("table").CountAsync());
+        Assert.True(await page.Locator("#Input_EmailVisibility")
+            .EvaluateAsync<bool>("select => select.parentElement?.querySelector('#Input_Email') !== null"));
+        Assert.True(await page.Locator("#Input_StreetVisibility")
+            .EvaluateAsync<bool>("select => select.parentElement?.querySelector('#Input_Street') !== null"));
 
         await page.Locator("#Input_FirstName").FillAsync("Playwright");
         await page.Locator("#Input_LastName").FillAsync("Testmitglied");
         await page.Locator("#Input_Email").FillAsync(email);
+        await Assertions.Expect(page.Locator("#Input_EmailVisibility")).ToHaveValueAsync("OnlyMe");
+        await Assertions.Expect(page.Locator("#Input_PhoneVisibility")).ToHaveValueAsync("OnlyMe");
+        await page.Locator("#Input_EmailVisibility").SelectOptionAsync("Trainers");
+        await page.Locator("#Input_PhoneVisibility").SelectOptionAsync("Everyone");
         await page.Locator("#Input_BirthDay").SelectOptionAsync("15");
         await page.Locator("#Input_BirthMonth").SelectOptionAsync("6");
         await page.Locator("#Input_BirthYear").SelectOptionAsync("1990");
+        await page.Locator("#Input_BirthDateVisibility").SelectOptionAsync("MyTeams");
         await page.Locator("#Input_MembershipFeeId").SelectOptionAsync(host.AdultFeeId.ToString());
         await page.Locator("#Input_Street").FillAsync("Testweg 1");
         await page.Locator("#Input_ZipCode").FillAsync("12345");
         await page.Locator("#Input_City").FillAsync("Teststadt");
         await page.Locator("#Input_Country").FillAsync("Deutschland");
+        await page.Locator("#Input_StreetVisibility").SelectOptionAsync("Everyone");
         // IBAN from the public ISO 13616 example, used only as synthetic test data.
         await page.Locator("#Input_BankIban").FillAsync("DE89 3704 0044 0532 0130 00");
         await page.Locator("#Input_PrivacyConsented").CheckAsync();
@@ -342,6 +356,14 @@ public sealed class MembershipEndToEndTests(MembershipTestHost host) : IClassFix
         await page.Locator("#Input_Password").FillAsync(password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden", Exact = true }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(host.BaseUrl + "/Membership/Profile", new() { Timeout = 15_000 });
+        Assert.Equal(0, await page.Locator("table").CountAsync());
+        Assert.Equal(0, await page.Locator("#Input_FirstNameVisibility, #Input_LastNameVisibility").CountAsync());
+        Assert.True(await page.Locator("#Input_PhoneVisibility")
+            .EvaluateAsync<bool>("select => select.parentElement?.querySelector('#Input_Phone') !== null"));
+        await Assertions.Expect(page.Locator("#Input_EmailVisibility")).ToHaveValueAsync("Trainers");
+        await Assertions.Expect(page.Locator("#Input_PhoneVisibility")).ToHaveValueAsync("Everyone");
+        await Assertions.Expect(page.Locator("#Input_BirthDateVisibility")).ToHaveValueAsync("MyTeams");
+        await Assertions.Expect(page.Locator("#Input_StreetVisibility")).ToHaveValueAsync("Everyone");
         await Assertions.Expect(page.Locator(".membership-card")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".membership-card")).ToContainTextAsync("VCN");
         await Assertions.Expect(page.Locator(".membership-card-qr svg")).ToBeVisibleAsync();
