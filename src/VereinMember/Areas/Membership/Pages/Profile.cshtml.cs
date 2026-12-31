@@ -31,6 +31,8 @@ public class ProfileModel(
 
     public IReadOnlyList<FamilyMemberSummary> FamilyMembers { get; private set; } = [];
 
+    public bool IsFamilyLead { get; private set; }
+
     public IReadOnlyList<MembershipCard> MembershipCards { get; private set; } = [];
 
     public IReadOnlyList<SelectListItem> VisibilityOptions { get; private set; } = [];
@@ -39,6 +41,9 @@ public class ProfileModel(
 
     [BindProperty]
     public FamilyMemberInput NewFamilyMember { get; set; } = new();
+
+    [BindProperty]
+    public bool ConfirmFamilyDeletion { get; set; }
 
     public string? FamilyDisplayName => Member?.FamilyGroup is { } group
         ? (string.IsNullOrWhiteSpace(group.Name) ? $"Familie #{group.Id}" : group.Name)
@@ -211,6 +216,11 @@ public class ProfileModel(
             return Forbid();
         }
 
+        if (!IsFamilyLead)
+        {
+            return Forbid();
+        }
+
         if (currentMember.MembershipFee?.Category != FeeCategory.Family)
         {
             ModelState.AddModelError(string.Empty, "Nur Mitglieder einer Familien-Beitragsgruppe können Familienmitglieder hinzufügen.");
@@ -291,16 +301,59 @@ public class ProfileModel(
         }
     }
 
+    public async Task<IActionResult> OnPostDeleteMembershipAsync()
+    {
+        var email = User.Identity?.Name;
+        if (string.IsNullOrEmpty(email))
+        {
+            return Challenge();
+        }
+
+        var currentMember = await memberService.GetByEmailAsync(email);
+        if (currentMember == null)
+        {
+            return NotFound();
+        }
+
+        Member = currentMember;
+        Input = ProfileUpdateInputModel.FromMember(currentMember);
+        LoadVisibilityOptions();
+        await LoadFamilyMembersAsync(currentMember);
+        if (IsFamilyLead && !ConfirmFamilyDeletion)
+        {
+            ModelState.AddModelError(nameof(ConfirmFamilyDeletion),
+                "Bitte bestätigen Sie, dass die gesamte Familie entfernt werden soll.");
+            return Page();
+        }
+
+        try
+        {
+            var deleted = await memberService.DeleteOwnMembershipAsync(currentMember.Id, email);
+            if (!deleted)
+                return NotFound();
+
+            return Redirect("/Membership/Logout");
+        }
+        catch (InvalidOperationException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return Page();
+        }
+    }
+
     private async Task LoadFamilyMembersAsync(Member member)
     {
         if (member.FamilyGroupId is int familyGroupId)
         {
             var familyMembers = await familyGroupService.GetFamilyMembersAsync(familyGroupId);
             FamilyMembers = familyMembers;
+            IsFamilyLead = familyMembers.Count > 0
+                && familyMembers.MinBy(familyMember => familyMember.Id)?.Id == member.Id;
         }
         else
         {
             FamilyMembers = [];
+            IsFamilyLead = false;
         }
 
         if (membershipCardService?.IsConfigured != true)

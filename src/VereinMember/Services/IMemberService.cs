@@ -41,6 +41,7 @@ public interface IMemberService
     /// </summary>
     Task<Member> UpdateOwnProfileAsync(int id, Member updated, string performedBy);
     Task<bool> SoftDeleteAsync(int id, string performedBy);
+    Task<bool> DeleteOwnMembershipAsync(int id, string performedBy);
 
     // Guardian methods
     Task<List<Member>> GetGuardianCandidatesAsync();

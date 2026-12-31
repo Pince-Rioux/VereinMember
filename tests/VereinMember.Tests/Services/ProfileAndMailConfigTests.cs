@@ -443,6 +443,66 @@ public sealed class ProfileAndMailConfigTests : IDisposable
         model.FamilyMembers.Should().Contain(m => m.Id == model.Member!.GuardianMemberId);
         model.MembershipCards.Select(card => card.MemberNumber)
             .Should().BeEquivalentTo(new[] { member.Id, guardian.Id, child.Id });
+        model.IsFamilyLead.Should().BeTrue();
+
+        var familyMemberModel = new ProfileModel(
+            memberService,
+            scope.ServiceProvider.GetRequiredService<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
+        {
+            PageContext = new PageContext
+            {
+                HttpContext = new DefaultHttpContext { User = CreateUser(guardian.Email) }
+            }
+        };
+        (await familyMemberModel.OnGetAsync()).Should().BeOfType<PageResult>();
+        familyMemberModel.IsFamilyLead.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ProfilePage_DeleteMembership_RequiresLeadToConfirmFamilyRemoval()
+    {
+        using var scope = _provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MembershipDbContext>();
+        var memberService = scope.ServiceProvider.GetRequiredService<IMemberService>();
+        var member = await SeedMemberAsync(context, "family.lead@example.com");
+        var group = new FamilyGroup { Name = "Familie Test", CreatedAt = DateTime.UtcNow };
+        context.FamilyGroups.Add(group);
+        await context.SaveChangesAsync();
+        member.FamilyGroupId = group.Id;
+        var other = new Member
+        {
+            FirstName = "Anna",
+            LastName = "Test",
+            Email = "family.other@example.com",
+            BirthDate = new DateTime(1995, 1, 1),
+            MembershipFeeId = member.MembershipFeeId,
+            FamilyGroupId = group.Id,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+            JoinedAt = DateTime.UtcNow,
+            CreatedBy = "admin"
+        };
+        context.Members.Add(other);
+        await context.SaveChangesAsync();
+
+        var model = new ProfileModel(
+            memberService,
+            scope.ServiceProvider.GetRequiredService<IFamilyGroupService>(),
+            scope.ServiceProvider.GetRequiredService<IValidator<Member>>())
+        {
+            PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = CreateUser(member.Email) } }
+        };
+
+        (await model.OnPostDeleteMembershipAsync()).Should().BeOfType<PageResult>();
+        model.ModelState.Should().ContainKey(nameof(ProfileModel.ConfirmFamilyDeletion));
+        (await context.Members.AsNoTracking().SingleAsync(m => m.Id == member.Id))
+            .Status.Should().Be(MemberStatus.Active);
+
+        model.ConfirmFamilyDeletion = true;
+        (await model.OnPostDeleteMembershipAsync()).Should().BeOfType<RedirectResult>();
+        (await context.Members.AsNoTracking().CountAsync(m => m.FamilyGroupId == null && m.Status == MemberStatus.Former))
+            .Should().Be(2);
     }
 
     [Fact]

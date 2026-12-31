@@ -259,7 +259,7 @@
     </div>
 </form>
 
-@if (Model.Member.FamilyGroupId.HasValue)
+@if (Model.Member.FamilyGroupId.HasValue && Model.IsFamilyLead)
 {
     <div class="col-12 mt-4">
         <h5 class="border-bottom pb-2">Weiteres Familienmitglied hinzufügen</h5>
@@ -291,6 +291,31 @@
         </form>
     </div>
 }
+
+<div class="col-12 mt-4">
+    <h5 class="border-bottom pb-2">Mitgliedschaft beenden</h5>
+    @if (Model.IsFamilyLead)
+    {
+        <div class="alert alert-warning">
+            Wenn Sie als erstes Familienmitglied Ihre Mitgliedschaft beenden, werden alle Mitgliedschaften Ihrer Familie beendet.
+            Diese Aktion kann nicht rückgängig gemacht werden.
+        </div>
+    }
+    <form method="post" asp-page-handler="DeleteMembership">
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        @if (Model.IsFamilyLead)
+        {
+            <div class="form-check mb-2">
+                <input asp-for="ConfirmFamilyDeletion" class="form-check-input" required />
+                <label asp-for="ConfirmFamilyDeletion" class="form-check-label">
+                    Ich verstehe, dass dadurch die gesamte Familie entfernt wird.
+                </label>
+                <span asp-validation-for="ConfirmFamilyDeletion" class="text-danger"></span>
+            </div>
+        }
+        <button type="submit" class="btn btn-outline-danger">Eigene Mitgliedschaft beenden</button>
+    </form>
+</div>
 
 <div class="mt-3">
     <a href="/" class="btn btn-outline-secondary btn-sm">Zurück zur Startseite</a>

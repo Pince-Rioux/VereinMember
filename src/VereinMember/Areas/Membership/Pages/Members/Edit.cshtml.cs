@@ -26,6 +26,7 @@ public class EditModel(
     public List<SelectListItem> DepartmentOptions { get; set; } = [];
     public List<SelectListItem> GuardianOptions { get; set; } = [];
     public List<SelectListItem> FamilyGroupOptions { get; set; } = [];
+    public IReadOnlyList<SelectListItem> VisibilityOptions { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
@@ -87,6 +88,7 @@ public class EditModel(
         DepartmentOptions = await MembershipFormHelper.LoadDepartmentOptionsAsync(context);
         GuardianOptions = await MembershipFormHelper.LoadGuardianOptionsAsync(context, excludeMemberId);
         FamilyGroupOptions = await MembershipFormHelper.LoadFamilyGroupOptionsAsync(context);
+        VisibilityOptions = MembershipFormHelper.LoadProfileVisibilityOptions();
     }
 
     public sealed class EditMemberInputModel
@@ -106,12 +108,21 @@ public class EditModel(
         [Display(Name = "Telefon")]
         public string? Phone { get; set; }
 
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility EmailVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility PhoneVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
         public int? BirthDay { get; set; }
         public int? BirthMonth { get; set; }
         public int? BirthYear { get; set; }
 
         [Display(Name = "Geburtsdatum")]
         public DateTime? BirthDate { get; set; }
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility BirthDateVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
         [Display(Name = "Beitragsgruppe")]
         public int MembershipFeeId { get; set; }
@@ -133,17 +144,32 @@ public class EditModel(
         [Display(Name = "Straße")]
         public string? Street { get; set; }
 
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility StreetVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
         [Display(Name = "PLZ")]
         public string? ZipCode { get; set; }
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility ZipCodeVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
         [Display(Name = "Ort")]
         public string? City { get; set; }
 
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility CityVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
         [Display(Name = "Land")]
         public string? Country { get; set; }
 
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility CountryVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
+
         [Display(Name = "Notizen")]
         public string? Notes { get; set; }
+
+        [EnumDataType(typeof(ProfileFieldVisibility))]
+        public ProfileFieldVisibility NotesVisibility { get; set; } = ProfileFieldVisibility.OnlyMe;
 
         [Display(Name = "IBAN")]
         public string? BankIban { get; set; }
@@ -158,10 +184,13 @@ public class EditModel(
             FirstName = member.FirstName,
             LastName = member.LastName,
             Email = member.Email,
+            EmailVisibility = member.EmailVisibility,
             Phone = member.Phone,
+            PhoneVisibility = member.PhoneVisibility,
             BirthDay = member.BirthDate.Year > 1 ? member.BirthDate.Day : null,
             BirthMonth = member.BirthDate.Year > 1 ? member.BirthDate.Month : null,
             BirthYear = member.BirthDate.Year > 1 ? member.BirthDate.Year : null,
+            BirthDateVisibility = member.BirthDateVisibility,
             MembershipFeeId = member.MembershipFeeId,
             DepartmentId = member.DepartmentId,
             GuardianMemberId = member.GuardianMemberId,
@@ -171,10 +200,15 @@ public class EditModel(
             GuardianPhone = member.GuardianPhone,
             FamilyGroupId = member.FamilyGroupId,
             Street = member.Street,
+            StreetVisibility = member.StreetVisibility,
             ZipCode = member.ZipCode,
+            ZipCodeVisibility = member.ZipCodeVisibility,
             City = member.City,
+            CityVisibility = member.CityVisibility,
             Country = member.Country,
+            CountryVisibility = member.CountryVisibility,
             Notes = member.Notes,
+            NotesVisibility = member.NotesVisibility,
             BankIban = member.BankIban,
             BankBic = member.BankBic
         };
@@ -186,7 +220,10 @@ public class EditModel(
             FirstName = FirstName?.Trim() ?? string.Empty,
             LastName = LastName?.Trim() ?? string.Empty,
             Email = Email?.Trim() ?? string.Empty,
+            EmailVisibility = EmailVisibility,
             Phone = MembershipFormHelper.TrimToNull(Phone),
+            PhoneVisibility = PhoneVisibility,
+            BirthDateVisibility = BirthDateVisibility,
             MembershipFeeId = MembershipFeeId,
             DepartmentId = DepartmentId,
             GuardianMemberId = GuardianMemberId,
@@ -196,10 +233,15 @@ public class EditModel(
             GuardianPhone = MembershipFormHelper.TrimToNull(GuardianPhone),
             FamilyGroupId = FamilyGroupId,
             Street = MembershipFormHelper.TrimToNull(Street),
+            StreetVisibility = StreetVisibility,
             ZipCode = MembershipFormHelper.TrimToNull(ZipCode),
+            ZipCodeVisibility = ZipCodeVisibility,
             City = MembershipFormHelper.TrimToNull(City),
+            CityVisibility = CityVisibility,
             Country = MembershipFormHelper.TrimToNull(Country),
+            CountryVisibility = CountryVisibility,
             Notes = MembershipFormHelper.TrimToNull(Notes),
+            NotesVisibility = NotesVisibility,
             BankIban = MembershipFormHelper.TrimToNull(BankIban),
             BankBic = MembershipFormHelper.TrimToNull(BankBic)
         };
