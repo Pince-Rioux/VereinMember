@@ -35,12 +35,20 @@ jobs:
 
       - name: Publish to GitHub Packages
         run: |
-          nupkg=$(find src/VereinMember -name '*.nupkg' -path '*/Release/*' 2>/dev/null | head -1)
-          if [ -z "$nupkg" ]; then
-            echo "No .nupkg found" >&2
-            exit 1
-          fi
-          echo "Publishing: $nupkg"
+          set -euo pipefail
+          REGISTRY="https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
+          echo "owner:    ${{ github.repository_owner }}"
+          echo "registry: $REGISTRY"
+          # Probe registry — 403/401 means bad token, 2xx means reachable
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GITHUB_TOKEN" "$REGISTRY")
+          echo "registry index status: $code"
+          nupkg=$(find src -name '*.nupkg' -print -quit)
+          [ -n "$nupkg" ] || { echo "::error::no nupkg"; exit 1; }
+          echo "package: $nupkg"
           dotnet nuget push "$nupkg" \
-            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}" \
-            --api-key "${{ secrets.GITHUB_TOKEN }}"
+            -s "$REGISTRY" \
+            -k "$GITHUB_TOKEN" \
+            --skip-duplicate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
